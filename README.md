@@ -28,5 +28,8 @@ apps, so music from other apps gets quieter while it talks, and its own voice do
 Over car Bluetooth, the phone's media volume sets how loud it is. Turning the phone
 sideways keeps the route, the place shown on the map and a trip in progress.
 
+Routes use toll roads when they're faster, like other map apps. To stay off them, tap
+**No tolls** on the route card; the phone remembers that choice for later trips.
+
 **One-time setup:** Android won't let a third-party app take google.com or apple.com links
 by itself. Open Newt Maps → **Turn on link opening** → Add links → turn on every link.

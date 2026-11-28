@@ -46,6 +46,7 @@ import io.github.secnewt.maps.nav.NavGuidance
 import io.github.secnewt.maps.nav.RouteOptions
 import io.github.secnewt.maps.nav.Navigator
 import io.github.secnewt.maps.nav.RouteProblem
+import io.github.secnewt.maps.nav.TollChoice
 import com.stadiamaps.ferrostar.core.location.toAndroidLocation
 import uniffi.ferrostar.Route
 import io.github.secnewt.maps.ui.HomeScreen
@@ -159,7 +160,7 @@ class MainActivity : ComponentActivity() {
         // Directions: the place being routed to, the route found, and the trip once started.
         var destination by remember { mutableStateOf<MapCard.Place?>(null) }
         var route by remember { mutableStateOf<Route?>(null) }
-        var avoidTolls by remember { mutableStateOf(navPrefs.getBoolean("avoid_tolls", true)) }
+        var avoidTolls by remember { mutableStateOf(TollChoice.avoidTolls(navPrefs)) }
         var avoidHighways by remember { mutableStateOf(navPrefs.getBoolean("avoid_highways", false)) }
         var shortest by remember { mutableStateOf(navPrefs.getBoolean("shortest", false)) }
         // The marked roads, and a count bumped on every change so the route card redraws.
@@ -369,7 +370,7 @@ class MainActivity : ComponentActivity() {
                 onList = { roadsListOpen = it },
                 onToggleTolls = {
                     avoidTolls = !avoidTolls
-                    navPrefs.edit().putBoolean("avoid_tolls", avoidTolls).apply()
+                    navPrefs.edit().putBoolean(TollChoice.KEY, avoidTolls).apply()
                     reroute()
                 },
                 onToggleHighways = {

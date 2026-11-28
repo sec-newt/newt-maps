@@ -28,6 +28,16 @@ data class RouteOptions(
 )
 
 /**
+ * The No tolls choice as saved on the phone. Off until turned on: like other map apps, a
+ * route uses toll roads when they're faster. (Around Dallas, avoiding them added up to half
+ * an hour on some trips.)
+ */
+object TollChoice {
+    const val KEY = "avoid_tolls"
+    fun avoidTolls(prefs: android.content.SharedPreferences) = prefs.getBoolean(KEY, false)
+}
+
+/**
  * The roads I avoid, in one small JSON file in the app's private storage (like saved places,
  * and written the same careful way). Nothing here is sent anywhere except the route server.
  */

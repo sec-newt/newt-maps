@@ -62,9 +62,9 @@ object NavText {
     private fun ManeuverModifier?.isRight() = this == ManeuverModifier.RIGHT || this == ManeuverModifier.SLIGHT_RIGHT || this == ManeuverModifier.SHARP_RIGHT
 
     /**
-     * Route options sent to Valhalla: miles; tolls and highways avoided strongly but not
-     * forbidden (a place only reachable by one still gets a route); and the spots on roads I
-     * marked to avoid, which are forbidden.
+     * Route options sent to Valhalla: miles; with No tolls / No highways on, those are avoided
+     * strongly but not forbidden (a place only reachable by one still gets a route); and the
+     * spots on roads I marked to avoid, which are forbidden.
      */
     fun valhallaOptions(options: RouteOptions): Map<String, Any> = buildMap {
         put("units", "miles")

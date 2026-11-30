@@ -23,7 +23,7 @@ object NavGuidance {
             onRoad = step?.roadName,
             fallback = step?.roadName ?: step?.instruction.orEmpty(),
         )
-        val (lanes, laneWords) = Lanes.forCard(step)
+        val (lanes, laneWords) = Lanes.forCard(trip.visualInstruction)
         return Guidance(
             turn = NavText.turn(content?.maneuverType, content?.maneuverModifier),
             distance = NavText.distance(trip.progress.distanceToNextManeuver),

@@ -4,27 +4,36 @@ import java.util.Locale
 import uniffi.ferrostar.LaneInfo
 import uniffi.ferrostar.Route
 import uniffi.ferrostar.RouteStep
+import uniffi.ferrostar.VisualInstruction
 
 /** One lane at the next move, left to right: its arrow, and whether it gets me there. */
 data class LaneArrow(val turn: Turn, val usable: Boolean)
 
 /**
  * Which lanes to be in for the next move, from the lane arrows on the road signs that
- * Valhalla passes on. Shown on the card as soon as that move is the next one, said in words
- * ("Use the right 2 lanes"), and added to the early spoken warning so there's time to move over.
+ * Valhalla passes on. Shown on the card as arrows near the move, read out in words by
+ * screen readers ("Use the right 2 lanes"), and added to the early spoken warning.
  */
 object Lanes {
 
-    /** The lanes for [step]'s move, or empty when Valhalla has none. */
-    fun of(step: RouteStep?): List<LaneArrow> {
-        val sign = step?.visualInstructions?.firstOrNull { !it.subContent?.laneInfo.isNullOrEmpty() } ?: return emptyList()
+    /** The lanes for [step]'s move, from any of its signs, or empty when Valhalla has none. */
+    fun of(step: RouteStep?): List<LaneArrow> =
+        on(step?.visualInstructions?.firstOrNull { !it.subContent?.laneInfo.isNullOrEmpty() })
+
+    /** The lanes on [sign], or empty when it has none. */
+    fun on(sign: VisualInstruction?): List<LaneArrow> {
+        val lanes = sign?.subContent?.laneInfo ?: return emptyList()
         val move = sign.primaryContent.maneuverModifier?.let(::modifierWord)
-        return sign.subContent!!.laneInfo!!.map { arrow(it, move) }
+        return lanes.map { arrow(it, move) }
     }
 
-    /** What the card shows: the lane arrows and their words, or nothing when every lane works. */
-    fun forCard(step: RouteStep?): Pair<List<LaneArrow>, String?> {
-        val lanes = of(step)
+    /**
+     * What the card shows: the lane arrows on the sign showing now, with their words for
+     * screen readers; nothing when every lane works. Valhalla puts lanes on the sign for the
+     * last stretch before the move (about a quarter mile), so they show only when they matter.
+     */
+    fun forCard(sign: VisualInstruction?): Pair<List<LaneArrow>, String?> {
+        val lanes = on(sign)
         val words = words(lanes.map { it.usable }) ?: return emptyList<LaneArrow>() to null
         return lanes to words
     }

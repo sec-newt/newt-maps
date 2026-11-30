@@ -208,7 +208,7 @@ class MapScreenTest {
         toward = "Fort Worth, Waco", spoken = "Take exit 45 on the right onto I 30 West toward Fort Worth, Waco.", then = null,
     )
     private val laneGuidance = exitGuidance.copy(
-        distance = "0.8 mi",
+        distance = "0.2 mi",
         lanes = List(4) { io.github.secnewt.maps.nav.LaneArrow(io.github.secnewt.maps.nav.Turn.STRAIGHT, false) } +
             List(2) { io.github.secnewt.maps.nav.LaneArrow(io.github.secnewt.maps.nav.Turn.SLIGHT_RIGHT, true) },
         laneWords = "Use the right 2 lanes",

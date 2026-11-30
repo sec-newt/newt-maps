@@ -102,7 +102,7 @@ data class Guidance(
     val toward: String? = null,
     /** The lanes at the next move, left to right. Empty when every lane works. */
     val lanes: List<LaneArrow> = emptyList(),
-    /** Which lanes, in words: "Use the right 2 lanes". */
+    /** Which lanes, in words for screen readers: "Use the right 2 lanes". Not shown. */
     val laneWords: String? = null,
     /** The full sentence, for screen readers: "Turn right onto Main Street." */
     val spoken: String,
@@ -321,15 +321,6 @@ internal fun TurnBanner(guidance: Guidance, modifier: Modifier = Modifier) {
                 }
             }
             if (guidance.lanes.isNotEmpty()) LaneRow(guidance.lanes)
-            if (guidance.laneWords != null) {
-                // Said in the sentence above for screen readers.
-                Text(
-                    guidance.laneWords,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clearAndSetSemantics {},
-                )
-            }
             if (guidance.rerouting) {
                 Text("Finding a new route…", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
             } else if (guidance.then != null) {

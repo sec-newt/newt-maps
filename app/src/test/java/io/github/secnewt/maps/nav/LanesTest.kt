@@ -100,15 +100,14 @@ class LanesTest {
     }
 
     @Test
-    fun `the card gets the lanes and words, or nothing when every lane works`() {
-        val (lanes, words) = Lanes.forCard(exitStep)
+    fun `the card shows lanes only on the sign near the move`() {
+        // The sign shown from the start of the stretch has no lanes; the one 400 m out does.
+        assertEquals(emptyList<LaneArrow>() to null, Lanes.forCard(exitStep.visualInstructions[0]))
+        val (lanes, words) = Lanes.forCard(exitStep.visualInstructions[1])
         assertEquals(5, lanes.size)
         assertEquals("Use the right lane", words)
-        val allWork = exitStep.copy(
-            visualInstructions = exitStep.visualInstructions.map { sign ->
-                sign.copy(subContent = sign.subContent?.copy(laneInfo = sign.subContent!!.laneInfo!!.map { it.copy(active = true) }))
-            },
-        )
+        val near = exitStep.visualInstructions[1]
+        val allWork = near.copy(subContent = near.subContent!!.copy(laneInfo = near.subContent!!.laneInfo!!.map { it.copy(active = true) }))
         assertEquals(emptyList<LaneArrow>() to null, Lanes.forCard(allWork))
         assertEquals(emptyList<LaneArrow>() to null, Lanes.forCard(null))
     }

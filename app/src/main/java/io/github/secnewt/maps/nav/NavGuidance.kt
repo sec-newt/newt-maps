@@ -23,12 +23,15 @@ object NavGuidance {
             onRoad = step?.roadName,
             fallback = step?.roadName ?: step?.instruction.orEmpty(),
         )
+        val (lanes, laneWords) = Lanes.forCard(step, trip.progress.distanceToNextManeuver)
         return Guidance(
             turn = NavText.turn(content?.maneuverType, content?.maneuverModifier),
             distance = NavText.distance(trip.progress.distanceToNextManeuver),
             road = sign.road,
             exit = sign.exit,
             toward = sign.toward,
+            lanes = lanes,
+            laneWords = laneWords,
             // The step's own instruction is about how it started; the call at the move is
             // about the move ahead, which is what the card shows.
             spoken = step?.spokenInstructions?.let(HighwayCalls::atMove)

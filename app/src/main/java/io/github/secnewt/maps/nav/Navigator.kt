@@ -181,8 +181,8 @@ class Navigator(context: Context) {
     }
 
     private companion object {
-        /** A route as driven: name changes left out, then the early highway and arrival calls added. */
-        fun prepare(route: Route): Route = ArrivalCallouts.addTo(HighwayCalls.addTo(NameChanges.merge(route)))
+        /** A route as driven: name changes left out, then the early highway, lane and arrival calls added. */
+        fun prepare(route: Route): Route = ArrivalCallouts.addTo(Lanes.addTo(HighwayCalls.addTo(NameChanges.merge(route))))
 
         // Ferrostar's suggested settings: advance a step 30 m into the turn, re-route after
         // 15 s more than 50 m off the route, and snap the arrow onto the road.

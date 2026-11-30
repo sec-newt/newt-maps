@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.secnewt.maps.nav.LaneArrow
 import io.github.secnewt.maps.nav.Turn
 import io.github.secnewt.ui.NewtFonts
 import io.github.secnewt.ui.neonOutline
@@ -99,6 +100,10 @@ data class Guidance(
     val exit: String? = null,
     /** Where it leads, from the sign: "Elm Street", "US 75 South: Dallas". */
     val toward: String? = null,
+    /** The lanes at the next move, left to right. Empty when every lane works. */
+    val lanes: List<LaneArrow> = emptyList(),
+    /** Which lanes, in words for screen readers: "Use the right 2 lanes". Not shown. */
+    val laneWords: String? = null,
     /** The full sentence, for screen readers: "Turn right onto Main Street." */
     val spoken: String,
     /** The turn after this one, if it comes soon: "Then Broadway Boulevard". */
@@ -289,7 +294,7 @@ internal fun TurnBanner(guidance: Guidance, modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 // One sentence for screen readers, said again whenever the turn changes.
                 modifier = Modifier.clearAndSetSemantics {
-                    contentDescription = "In ${guidance.distance}: ${guidance.spoken}"
+                    contentDescription = "In ${guidance.distance}: ${guidance.spoken}" + (guidance.laneWords?.takeIf { !guidance.spoken.contains(it, ignoreCase = true) }?.let { " $it." } ?: "")
                     liveRegion = LiveRegionMode.Polite
                 },
             ) {
@@ -315,6 +320,7 @@ internal fun TurnBanner(guidance: Guidance, modifier: Modifier = Modifier) {
                     }
                 }
             }
+            if (guidance.lanes.isNotEmpty()) LaneRow(guidance.lanes)
             if (guidance.rerouting) {
                 Text("Finding a new route…", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
             } else if (guidance.then != null) {
@@ -327,6 +333,38 @@ internal fun TurnBanner(guidance: Guidance, modifier: Modifier = Modifier) {
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The lanes at the next move, left to right. Lanes that get me there are filled in with the
+ * bright color; the others stay visible in grey, so I can count my way over.
+ */
+@Composable
+private fun LaneRow(lanes: List<LaneArrow>) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+    ) {
+        lanes.forEach { lane ->
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 56.dp)
+                    .then(
+                        if (lane.usable) Modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
+                        else Modifier.border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
+                    ),
+            ) {
+                Icon(
+                    lane.turn.icon(),
+                    contentDescription = null,
+                    tint = if (lane.usable) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(40.dp),
                 )
             }
         }

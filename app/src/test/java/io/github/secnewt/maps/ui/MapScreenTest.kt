@@ -203,6 +203,13 @@ class MapScreenTest {
     @Test fun previewLargeText() = composeRule.newtScreenshot("route-preview-200pct", dark = false, fontScale = 2f) { Screen(null, preview = preview.copy(practice = true)) }
     @Test fun drivingDark() = composeRule.newtScreenshot("driving-dark", dark = true) { Screen(null, guidance = guidance) }
     @Test fun drivingLight() = composeRule.newtScreenshot("driving-light", dark = false) { Screen(null, guidance = guidance.copy(muted = true, then = null)) }
+    private val exitGuidance = guidance.copy(
+        turn = io.github.secnewt.maps.nav.Turn.RAMP_RIGHT, distance = "5.4 mi", road = "I 30 West", exit = "Exit 45",
+        toward = "Fort Worth, Waco", spoken = "Take exit 45 on the right onto I 30 West toward Fort Worth, Waco.", then = null,
+    )
+    @Test fun drivingExitDark() = composeRule.newtScreenshot("driving-exit-dark", dark = true) { Screen(null, guidance = exitGuidance) }
+    @Test fun drivingExitLight() = composeRule.newtScreenshot("driving-exit-light", dark = false) { Screen(null, guidance = exitGuidance) }
+    @Test fun drivingExitLargeText() = composeRule.newtScreenshot("driving-exit-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = exitGuidance) }
     @Test fun drivingLargeText() = composeRule.newtScreenshot("driving-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = guidance.copy(rerouting = true)) }
 
     private val roads = listOf(RoadChoice("I 635 · Lyndon B. Johnson Freeway", on = true), RoadChoice("I 30", on = false))

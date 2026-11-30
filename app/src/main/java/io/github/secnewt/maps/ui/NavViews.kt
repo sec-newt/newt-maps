@@ -95,6 +95,10 @@ data class Guidance(
     val distance: String,
     /** Usually the street to turn onto: "Main Street". */
     val road: String,
+    /** The exit number, when the move is a numbered exit: "Exit 12". */
+    val exit: String? = null,
+    /** Where it leads, from the sign: "Elm Street", "US 75 South: Dallas". */
+    val toward: String? = null,
     /** The full sentence, for screen readers: "Turn right onto Main Street." */
     val spoken: String,
     /** The turn after this one, if it comes soon: "Then Broadway Boulevard". */
@@ -292,7 +296,23 @@ internal fun TurnBanner(guidance: Guidance, modifier: Modifier = Modifier) {
                 Icon(guidance.turn.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(80.dp))
                 Column(Modifier.weight(1f)) {
                     Text(guidance.distance, style = MaterialTheme.typography.displaySmall, fontFamily = NewtFonts.Mono, fontWeight = FontWeight.Bold)
+                    if (guidance.exit != null) {
+                        // Green like a highway exit sign, with dark text for contrast.
+                        Text(
+                            guidance.exit,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = OnGo,
+                            modifier = Modifier
+                                .padding(vertical = 4.dp)
+                                .background(Go, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp, vertical = 2.dp),
+                        )
+                    }
                     Text(guidance.road, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    if (guidance.toward != null) {
+                        Text("Toward ${guidance.toward}", style = MaterialTheme.typography.titleMedium)
+                    }
                 }
             }
             if (guidance.rerouting) {

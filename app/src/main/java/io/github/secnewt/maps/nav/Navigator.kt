@@ -81,10 +81,10 @@ class Navigator(context: Context) {
         val provider = WellKnownRouteProvider.Valhalla(RouteServer.URL, "auto").withJsonOptions(NavText.valhallaOptions(options))
         return FerrostarCore(provider, http, location, CONFIG).also {
             it.spokenInstructionObserver = voice
-            // A new route after going off course gets the early "destination on the right" too.
+            // A new route after going off course gets the same treatment as the first.
             it.alternativeRouteProcessor = object : AlternativeRouteProcessor {
                 override fun loadedAlternativeRoutes(core: FerrostarCore, routes: List<Route>) {
-                    routes.firstOrNull()?.let { route -> core.replaceRoute(ArrivalCallouts.addTo(route)) }
+                    routes.firstOrNull()?.let { route -> core.replaceRoute(prepare(route)) }
                 }
             }
             core = it
@@ -162,7 +162,7 @@ class Navigator(context: Context) {
 
     /** Start driving [route]; with [practice], the location moves along it by itself. */
     fun start(route: Route, options: RouteOptions, practice: Boolean) {
-        val called = ArrivalCallouts.addTo(route)
+        val called = prepare(route)
         if (practice) location.enableSimulationOn(called) else location.disableSimulation()
         core(options).startNavigation(called)
     }
@@ -181,6 +181,9 @@ class Navigator(context: Context) {
     }
 
     private companion object {
+        /** A route as driven: name changes left out, then the early highway and arrival calls added. */
+        fun prepare(route: Route): Route = ArrivalCallouts.addTo(HighwayCalls.addTo(NameChanges.merge(route)))
+
         // Ferrostar's suggested settings: advance a step 30 m into the turn, re-route after
         // 15 s more than 50 m off the route, and snap the arrow onto the road.
         val CONFIG = NavigationControllerConfig(

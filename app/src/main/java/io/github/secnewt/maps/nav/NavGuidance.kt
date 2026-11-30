@@ -31,7 +31,7 @@ object NavGuidance {
             toward = sign.toward,
             // The step's own instruction is about how it started; the call at the move is
             // about the move ahead, which is what the card shows.
-            spoken = step?.spokenInstructions?.minByOrNull { it.triggerDistanceBeforeManeuver }?.text?.let(HighwayCalls::move)
+            spoken = step?.spokenInstructions?.let(HighwayCalls::atMove)
                 ?: listOfNotNull(sign.exit, sign.road, sign.toward?.let { "toward $it" }).joinToString(", "),
             // Worth showing only when the next turn comes right after this one.
             then = next?.takeIf { (step?.distance ?: Double.MAX_VALUE) < 400 }?.let { n ->

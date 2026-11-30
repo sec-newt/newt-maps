@@ -34,8 +34,18 @@ object HighwayCalls {
 
     private val HIGHWAY_MOVES = setOf(ManeuverType.ON_RAMP, ManeuverType.OFF_RAMP, ManeuverType.FORK, ManeuverType.MERGE)
 
-    /** Valhalla's opening call on a long stretch: "Continue for 5 miles." */
-    fun isContinueFor(text: String): Boolean = text.startsWith("Continue for ")
+    private val CONTINUE_FOR = Regex("^Continue( on .+)? for ")
+
+    /** Valhalla's opening call on a stretch: "Continue for 5 miles." or "Continue on US 75 for 5 miles." */
+    fun isContinueFor(text: String): Boolean = CONTINUE_FOR.containsMatchIn(text)
+
+    /**
+     * The call made at the move itself: the closest one, leaving out the opening call and
+     * the early "In 1 mile, ..." ones. Null when there's none.
+     */
+    fun atMove(calls: List<SpokenInstruction>): String? =
+        calls.filter { !isContinueFor(it.text) && !it.text.startsWith("In ") }
+            .minByOrNull { it.triggerDistanceBeforeManeuver }?.text?.let(::move)
 
     /** "1 mile", "5 miles"; "a half mile" under ¾ of a mile. */
     fun spokenMiles(meters: Double): String {
@@ -70,10 +80,11 @@ object HighwayCalls {
         val calls = step.spokenInstructions
         if (calls.isEmpty()) return step
         val end = step.visualInstructions.firstOrNull()?.primaryContent?.maneuverType
-        // The call made at the move itself is the one closest to it.
-        val next = move(calls.minBy { it.triggerDistanceBeforeManeuver }.text).takeIf { end != ManeuverType.ARRIVE }
+        val next = atMove(calls).takeIf { end != ManeuverType.ARRIVE }
         var out = calls.map { call ->
-            if (isContinueFor(call.text)) call.copy(text = opening(step.roadName, call.triggerDistanceBeforeManeuver, next), ssml = null) else call
+            // Only on stretches of a mile or more: shorter ones are said in feet, which
+            // [spokenMiles] doesn't do.
+            if (isContinueFor(call.text) && call.triggerDistanceBeforeManeuver >= MILE) call.copy(text = opening(step.roadName, call.triggerDistanceBeforeManeuver, next), ssml = null) else call
         }
         if (next != null && end in HIGHWAY_MOVES && step.distance >= TWO_MILE_STRETCH &&
             out.none { abs(it.triggerDistanceBeforeManeuver - TWO_MILES) < CLEAR }

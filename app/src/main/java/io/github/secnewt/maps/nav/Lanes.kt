@@ -4,6 +4,7 @@ import java.util.Locale
 import uniffi.ferrostar.LaneInfo
 import uniffi.ferrostar.Route
 import uniffi.ferrostar.RouteStep
+import uniffi.ferrostar.SpokenInstruction
 import uniffi.ferrostar.VisualInstruction
 
 /** One lane at the next move, left to right: its arrow, and whether it gets me there. */
@@ -11,8 +12,8 @@ data class LaneArrow(val turn: Turn, val usable: Boolean)
 
 /**
  * Which lanes to be in for the next move, from the lane arrows on the road signs that
- * Valhalla passes on. Shown on the card as arrows near the move, read out in words by
- * screen readers ("Use the right 2 lanes"), and added to the early spoken warning.
+ * Valhalla passes on. Added to the early spoken warning, and shown on the card as arrows from
+ * then on, read out in words by screen readers ("Use the right 2 lanes").
  */
 object Lanes {
 
@@ -20,20 +21,30 @@ object Lanes {
     fun of(step: RouteStep?): List<LaneArrow> =
         on(step?.visualInstructions?.firstOrNull { !it.subContent?.laneInfo.isNullOrEmpty() })
 
-    /** The lanes on [sign], or empty when it has none. */
-    fun on(sign: VisualInstruction?): List<LaneArrow> {
+    private fun on(sign: VisualInstruction?): List<LaneArrow> {
         val lanes = sign?.subContent?.laneInfo ?: return emptyList()
         val move = sign.primaryContent.maneuverModifier?.let(::modifierWord)
         return lanes.map { arrow(it, move) }
     }
 
     /**
-     * What the card shows: the lane arrows on the sign showing now, with their words for
-     * screen readers; nothing when every lane works. Valhalla puts lanes on the sign for the
-     * last stretch before the move (about a quarter mile), so they show only when they matter.
+     * Where the card starts showing [step]'s lanes, in meters before the move: from the
+     * voice's lane warning (1 mile on highways, half a mile on streets), so what's said can be
+     * seen, or else from the sign that carries the lanes (Valhalla's is about a quarter mile).
      */
-    fun forCard(sign: VisualInstruction?): Pair<List<LaneArrow>, String?> {
-        val lanes = on(sign)
+    fun showFrom(step: RouteStep): Double {
+        val sign = step.visualInstructions.firstOrNull { !it.subContent?.laneInfo.isNullOrEmpty() }?.triggerDistanceBeforeManeuver ?: 0.0
+        val call = earlyCall(step.spokenInstructions)?.triggerDistanceBeforeManeuver ?: 0.0
+        return maxOf(sign, call)
+    }
+
+    /**
+     * What the card shows [metersLeft] before [step]'s move: the lane arrows with their words
+     * for screen readers, once the lanes matter ([showFrom]); nothing when every lane works.
+     */
+    fun forCard(step: RouteStep?, metersLeft: Double): Pair<List<LaneArrow>, String?> {
+        if (step == null || metersLeft > showFrom(step)) return emptyList<LaneArrow>() to null
+        val lanes = of(step)
         val words = words(lanes.map { it.usable }) ?: return emptyList<LaneArrow>() to null
         return lanes to words
     }
@@ -97,12 +108,15 @@ object Lanes {
     private fun withLaneCall(step: RouteStep): RouteStep {
         val words = words(of(step).map { it.usable }) ?: return step
         val calls = step.spokenInstructions
-        // The closest early warning, but not the 2-mile one: the lanes matter nearer the move.
         // With no early warning, nothing is said: at the move itself it's too late to change lanes.
-        val early = calls.filter { it.text.startsWith("In ") && it.triggerDistanceBeforeManeuver < HighwayCalls.TWO_MILES - 1 }
-            .minByOrNull { it.triggerDistanceBeforeManeuver } ?: return step
+        val early = earlyCall(calls) ?: return step
         return step.copy(spokenInstructions = calls.map { if (it === early) it.copy(text = withLanes(it.text, words), ssml = null) else it })
     }
+
+    /** The closest early warning, but not the 2-mile one: the lanes matter nearer the move. */
+    private fun earlyCall(calls: List<SpokenInstruction>): SpokenInstruction? =
+        calls.filter { it.text.startsWith("In ") && it.triggerDistanceBeforeManeuver < HighwayCalls.TWO_MILES - 1 }
+            .minByOrNull { it.triggerDistanceBeforeManeuver }
 
     /**
      * "In 1 mile, Take exit 12 on the right." becomes "In 1 mile, use the right lane to take

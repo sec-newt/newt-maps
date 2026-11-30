@@ -36,12 +36,12 @@ the voice says how long you'll be on it and where you'll leave it ("Continue on 
 5 miles, then take exit 12"). Before a highway exit, ramp, fork or merge at the end of a long
 stretch, it also warns 2 miles ahead, on top of the closer warnings.
 
-When some lanes don't lead to the next move, the card shows a row of lane arrows near it
-(about the last quarter mile), left to right: the lanes to use are filled in, the others are
-grey outlines. Screen readers say which in words ("Use the right 2 lanes"). The voice adds
-the lanes to its 1-mile or half-mile warning ("In 1 mile, use the right lane to take exit
-12"). When a turn comes too soon for a warning, the lanes are only shown, since it's too
-late to move over by then.
+When some lanes don't lead to the next move, the voice says which to use in its 1-mile or
+half-mile warning ("In 1 mile, use the right lane to take exit 12"), and from then on the
+card shows a row of lane arrows, left to right: the lanes to use are filled in, the others
+are grey outlines. Screen readers say which in words ("Use the right 2 lanes"). When a turn
+comes too soon for a warning, the arrows show for about the last quarter mile and nothing
+is said, since it's too late to talk someone over by then.
 
 Routes use toll roads when they're faster, like other map apps. Tap **No tolls** on the
 route card to keep away from them; the phone remembers that choice for later trips. It

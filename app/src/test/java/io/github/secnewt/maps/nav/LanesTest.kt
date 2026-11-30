@@ -72,7 +72,7 @@ class LanesTest {
     }
 
     @Test
-    fun `lanes are found anywhere in the step, so the card can show them early`() {
+    fun `lanes are found on any sign in the step`() {
         assertEquals(5, Lanes.of(exitStep).size)
         assertEquals(listOf(false, false, false, false, true), Lanes.of(exitStep).map { it.usable })
     }
@@ -100,16 +100,33 @@ class LanesTest {
     }
 
     @Test
-    fun `the card shows lanes only on the sign near the move`() {
-        // The sign shown from the start of the stretch has no lanes; the one 400 m out does.
-        assertEquals(emptyList<LaneArrow>() to null, Lanes.forCard(exitStep.visualInstructions[0]))
-        val (lanes, words) = Lanes.forCard(exitStep.visualInstructions[1])
+    fun `the card shows lanes from when the voice says them`() {
+        val prepared = Lanes.addTo(route(exitStep)).steps[0]
+        // The lane warning is the 1-mile call, at 952 m.
+        assertEquals(952.0, Lanes.showFrom(prepared), 0.01)
+        assertEquals(emptyList<LaneArrow>() to null, Lanes.forCard(prepared, 3000.0))
+        val (lanes, words) = Lanes.forCard(prepared, 900.0)
         assertEquals(5, lanes.size)
         assertEquals("Use the right lane", words)
-        val near = exitStep.visualInstructions[1]
-        val allWork = near.copy(subContent = near.subContent!!.copy(laneInfo = near.subContent!!.laneInfo!!.map { it.copy(active = true) }))
-        assertEquals(emptyList<LaneArrow>() to null, Lanes.forCard(allWork))
-        assertEquals(emptyList<LaneArrow>() to null, Lanes.forCard(null))
+    }
+
+    @Test
+    fun `with no lane warning the card shows lanes from the lane sign`() {
+        val short = exitStep.copy(spokenInstructions = exitStep.spokenInstructions.takeLast(1))
+        assertEquals(400.0, Lanes.showFrom(short), 0.01)
+        assertEquals(emptyList<LaneArrow>() to null, Lanes.forCard(short, 600.0))
+        assertEquals(5, Lanes.forCard(short, 300.0).first.size)
+    }
+
+    @Test
+    fun `nothing on the card when every lane works`() {
+        val allWork = exitStep.copy(
+            visualInstructions = exitStep.visualInstructions.map { sign ->
+                sign.copy(subContent = sign.subContent?.copy(laneInfo = sign.subContent!!.laneInfo!!.map { it.copy(active = true) }))
+            },
+        )
+        assertEquals(emptyList<LaneArrow>() to null, Lanes.forCard(allWork, 100.0))
+        assertEquals(emptyList<LaneArrow>() to null, Lanes.forCard(null, 100.0))
     }
 
     @Test

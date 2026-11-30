@@ -21,6 +21,10 @@ class LanesTest {
         assertEquals("Use the left 2 lanes", Lanes.words(listOf(true, true, false)))
         assertEquals("Use the middle lane", Lanes.words(listOf(false, true, false)))
         assertEquals("Use the middle 2 lanes", Lanes.words(listOf(false, true, true, false)))
+        // Off to one side of the middle: counted, not called "middle".
+        assertEquals("Use lane 2 from the left", Lanes.words(listOf(false, true, false, false, false)))
+        assertEquals("Use lanes 2 and 3 from the left", Lanes.words(listOf(false, true, true, false, false, false)))
+        assertEquals("Use the middle lane", Lanes.words(listOf(false, false, true, false, false)))
         assertEquals("Use lanes 1 and 3 from the left", Lanes.words(listOf(true, false, true)))
         assertEquals("Use lanes 1, 3 and 4 from the left", Lanes.words(listOf(true, false, true, true, false)))
     }
@@ -116,6 +120,18 @@ class LanesTest {
         assertEquals(400.0, Lanes.showFrom(short), 0.01)
         assertEquals(emptyList<LaneArrow>() to null, Lanes.forCard(short, 600.0))
         assertEquals(5, Lanes.forCard(short, 300.0).first.size)
+    }
+
+    @Test
+    fun `an arrival call doesn't bring up the lanes, and a joined step's long sign is capped`() {
+        // No lane warning was said; an "In ..." call about something else is there.
+        val other = exitStep.copy(
+            spokenInstructions = listOf(
+                uniffi.ferrostar.SpokenInstruction("In half a mile, your destination will be on the right.", null, 804.0, java.util.UUID.randomUUID()),
+            ),
+            visualInstructions = listOf(exitStep.visualInstructions[1].copy(triggerDistanceBeforeManeuver = 15_000.0)),
+        )
+        assertEquals(804.672, Lanes.showFrom(other), 0.01)
     }
 
     @Test

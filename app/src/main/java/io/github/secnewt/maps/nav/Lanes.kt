@@ -30,13 +30,19 @@ object Lanes {
     /**
      * Where the card starts showing [step]'s lanes, in meters before the move: from the
      * voice's lane warning (1 mile on highways, half a mile on streets), so what's said can be
-     * seen, or else from the sign that carries the lanes (Valhalla's is about a quarter mile).
+     * seen, or else from the sign that carries the lanes (Valhalla's is about a quarter mile),
+     * never further out than half a mile. (A sign's distance can be the whole step, miles long
+     * after [NameChanges] joins steps.)
      */
     fun showFrom(step: RouteStep): Double {
         val sign = step.visualInstructions.firstOrNull { !it.subContent?.laneInfo.isNullOrEmpty() }?.triggerDistanceBeforeManeuver ?: 0.0
-        val call = earlyCall(step.spokenInstructions)?.triggerDistanceBeforeManeuver ?: 0.0
-        return maxOf(sign, call)
+        // The call that really says the lanes, not any "In ..." call (the arrival one, say).
+        val words = words(of(step).map { it.usable })
+        val call = words?.let { w -> step.spokenInstructions.filter { it.text.contains(w, ignoreCase = true) }.maxOfOrNull { it.triggerDistanceBeforeManeuver } } ?: 0.0
+        return maxOf(minOf(sign, HALF_MILE), call)
     }
+
+    private const val HALF_MILE = 804.672
 
     /**
      * What the card shows [metersLeft] before [step]'s move: the lane arrows with their words
@@ -81,14 +87,20 @@ object Lanes {
         val picked = usable.indices.filter { usable[it] }
         if (picked.isEmpty() || picked.size == usable.size) return null
         val together = picked.last() - picked.first() + 1 == picked.size
-        // Lanes that aren't side by side, counted from the left: "Use lanes 1 and 3 from the left".
-        if (!together) {
+        val atRight = picked.last() == usable.lastIndex
+        val atLeft = picked.first() == 0
+        // Exactly in the middle: as many lanes on each side.
+        val centered = picked.first() == usable.lastIndex - picked.last()
+        // Lanes that aren't side by side, or off to one side of the middle, counted from the
+        // left: "Use lane 2 from the left", "Use lanes 1 and 3 from the left".
+        if (!together || (!atLeft && !atRight && !centered)) {
             val numbers = picked.map { it + 1 }
-            return "Use lanes ${numbers.dropLast(1).joinToString(", ")} and ${numbers.last()} from the left"
+            return if (numbers.size == 1) "Use lane ${numbers[0]} from the left"
+            else "Use lanes ${numbers.dropLast(1).joinToString(", ")} and ${numbers.last()} from the left"
         }
         val which = when {
-            picked.last() == usable.lastIndex -> "right"
-            picked.first() == 0 -> "left"
+            atRight -> "right"
+            atLeft -> "left"
             else -> "middle"
         }
         return if (picked.size == 1) "Use the $which lane" else "Use the $which ${picked.size} lanes"

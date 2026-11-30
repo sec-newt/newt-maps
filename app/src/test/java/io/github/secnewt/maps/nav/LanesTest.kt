@@ -1,0 +1,105 @@
+package io.github.secnewt.maps.nav
+
+import io.github.secnewt.maps.nav.Steps.route
+import io.github.secnewt.maps.nav.Steps.step
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import uniffi.ferrostar.LaneInfo
+import uniffi.ferrostar.ManeuverModifier
+import uniffi.ferrostar.ManeuverType
+import uniffi.ferrostar.VisualInstruction
+import uniffi.ferrostar.VisualInstructionContent
+
+class LanesTest {
+
+    @Test
+    fun `lanes in words`() {
+        assertEquals("Use the right lane", Lanes.words(listOf(false, false, false, true)))
+        assertEquals("Use the right 2 lanes", Lanes.words(listOf(false, false, true, true)))
+        assertEquals("Use the left lane", Lanes.words(listOf(true, false, false)))
+        assertEquals("Use the left 2 lanes", Lanes.words(listOf(true, true, false)))
+        assertEquals("Use the middle lane", Lanes.words(listOf(false, true, false)))
+        assertEquals("Use the middle 2 lanes", Lanes.words(listOf(false, true, true, false)))
+        assertEquals(Lanes.SHOWN, Lanes.words(listOf(true, false, true)))
+    }
+
+    @Test
+    fun `nothing to say when every lane works or none is marked`() {
+        assertNull(Lanes.words(listOf(true, true, true)))
+        assertNull(Lanes.words(listOf(false, false)))
+        assertNull(Lanes.words(emptyList()))
+    }
+
+    @Test
+    fun `a lane shows the way it's used, or its first arrow`() {
+        assertEquals(LaneArrow(Turn.SLIGHT_RIGHT, true), Lanes.arrow(LaneInfo(true, listOf("straight", "slight right"), "slight right")))
+        assertEquals(LaneArrow(Turn.STRAIGHT, false), Lanes.arrow(LaneInfo(false, listOf("straight", "slight right"), null)))
+        assertEquals(Turn.LEFT, Lanes.direction("left"))
+        assertEquals(Turn.STRAIGHT, Lanes.direction("merge to left"))
+    }
+
+    @Test
+    fun `the lanes go into the call`() {
+        assertEquals(
+            "In 1 mile, use the right lane to take exit 12 on the right.",
+            Lanes.withLanes("In 1 mile, Take exit 12 on the right.", "Use the right lane"),
+        )
+        assertEquals(
+            "Use the left 2 lanes to turn left onto Elm Street.",
+            Lanes.withLanes("Turn left onto Elm Street.", "Use the left 2 lanes"),
+        )
+    }
+
+    // Five lanes; only the right one goes to exit 12, as Valhalla sends it 400 m out.
+    private val exitStep = step(
+        "Example Freeway", 8781.0, ManeuverType.OFF_RAMP, ManeuverModifier.SLIGHT_RIGHT,
+        calls = listOf(
+            3218.0 to "In 2 miles, take exit 12 on the right.",
+            952.0 to "In 1 mile, Take exit 12 on the right.",
+            272.0 to "Take exit 12 on the right toward Elm Street.",
+        ),
+    ).let { s ->
+        val lanes = List(4) { LaneInfo(false, listOf("straight"), null) } + LaneInfo(true, listOf("slight right"), "slight right")
+        s.copy(
+            visualInstructions = s.visualInstructions + VisualInstruction(
+                s.visualInstructions[0].primaryContent, null, VisualInstructionContent("", null, null, null, lanes, emptyList()), 400.0,
+            ),
+        )
+    }
+
+    @Test
+    fun `lanes are found anywhere in the step, so the card can show them early`() {
+        assertEquals(5, Lanes.of(exitStep).size)
+        assertEquals(listOf(false, false, false, false, true), Lanes.of(exitStep).map { it.usable })
+    }
+
+    @Test
+    fun `the 1-mile warning says which lane`() {
+        val calls = Lanes.addTo(route(exitStep)).steps[0].spokenInstructions.map { it.text }
+        assertEquals(
+            listOf(
+                "In 2 miles, take exit 12 on the right.",
+                "In 1 mile, use the right lane to take exit 12 on the right.",
+                "Take exit 12 on the right toward Elm Street.",
+            ),
+            calls,
+        )
+    }
+
+    @Test
+    fun `with no early warning the call at the move says it`() {
+        val short = exitStep.copy(spokenInstructions = exitStep.spokenInstructions.takeLast(1))
+        assertEquals(
+            "Use the right lane to take exit 12 on the right toward Elm Street.",
+            Lanes.addTo(route(short)).steps[0].spokenInstructions.single().text,
+        )
+    }
+
+    @Test
+    fun `a step without lanes is left alone`() {
+        val plain = step("Elm Street", 500.0, ManeuverType.TURN, ManeuverModifier.RIGHT, calls = listOf(40.0 to "Turn right onto Oak Street."))
+        val route = route(plain)
+        assertEquals(route, Lanes.addTo(route))
+    }
+}

@@ -207,6 +207,15 @@ class MapScreenTest {
         turn = io.github.secnewt.maps.nav.Turn.RAMP_RIGHT, distance = "5.4 mi", road = "I 30 West", exit = "Exit 45",
         toward = "Fort Worth, Waco", spoken = "Take exit 45 on the right onto I 30 West toward Fort Worth, Waco.", then = null,
     )
+    private val laneGuidance = exitGuidance.copy(
+        distance = "0.8 mi",
+        lanes = List(4) { io.github.secnewt.maps.nav.LaneArrow(io.github.secnewt.maps.nav.Turn.STRAIGHT, false) } +
+            List(2) { io.github.secnewt.maps.nav.LaneArrow(io.github.secnewt.maps.nav.Turn.SLIGHT_RIGHT, true) },
+        laneWords = "Use the right 2 lanes",
+    )
+    @Test fun drivingLanesDark() = composeRule.newtScreenshot("driving-lanes-dark", dark = true) { Screen(null, guidance = laneGuidance) }
+    @Test fun drivingLanesLight() = composeRule.newtScreenshot("driving-lanes-light", dark = false) { Screen(null, guidance = laneGuidance) }
+    @Test fun drivingLanesLargeText() = composeRule.newtScreenshot("driving-lanes-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = laneGuidance) }
     @Test fun drivingExitDark() = composeRule.newtScreenshot("driving-exit-dark", dark = true) { Screen(null, guidance = exitGuidance) }
     @Test fun drivingExitLight() = composeRule.newtScreenshot("driving-exit-light", dark = false) { Screen(null, guidance = exitGuidance) }
     @Test fun drivingExitLargeText() = composeRule.newtScreenshot("driving-exit-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = exitGuidance) }

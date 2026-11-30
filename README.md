@@ -36,6 +36,12 @@ the voice says how long you'll be on it and where you'll leave it ("Continue on 
 5 miles, then take exit 12"). Before a highway exit, ramp, fork or merge at the end of a long
 stretch, it also warns 2 miles ahead, on top of the closer warnings.
 
+When some lanes don't lead to the next move, the card shows a row of lane arrows, left to
+right: the lanes to use are filled in, the others are grey outlines. Under them it says
+which in words ("Use the right 2 lanes"). The lanes show as soon as that move is the next
+one, so there's time to move over, and the voice adds them to its warning ("In 1 mile, use
+the right lane to take exit 12").
+
 Routes use toll roads when they're faster, like other map apps. Tap **No tolls** on the
 route card to keep away from them; the phone remembers that choice for later trips. It
 still uses a short toll stretch when there's no sensible way around one.

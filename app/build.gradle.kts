@@ -60,6 +60,9 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
+                // Robolectric fetches its Android runtime separately from Gradle.
+                // Use Maven Central's canonical endpoint to avoid the repo1 rate limit seen in CI.
+                it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
                 // Print why a test failed in the CI log, since reports are only in artifacts.
                 it.testLogging {
                     events("failed")

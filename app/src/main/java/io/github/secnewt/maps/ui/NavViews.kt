@@ -294,7 +294,7 @@ internal fun TurnBanner(guidance: Guidance, modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 // One sentence for screen readers, said again whenever the turn changes.
                 modifier = Modifier.clearAndSetSemantics {
-                    contentDescription = "In ${guidance.distance}: ${guidance.spoken}" + (guidance.laneWords?.let { " $it." } ?: "")
+                    contentDescription = "In ${guidance.distance}: ${guidance.spoken}" + (guidance.laneWords?.takeIf { !guidance.spoken.contains(it, ignoreCase = true) }?.let { " $it." } ?: "")
                     liveRegion = LiveRegionMode.Polite
                 },
             ) {

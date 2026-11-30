@@ -23,16 +23,14 @@ object NavGuidance {
             onRoad = step?.roadName,
             fallback = step?.roadName ?: step?.instruction.orEmpty(),
         )
-        val lanes = Lanes.of(step)
-        val laneWords = Lanes.words(lanes.map { it.usable })
+        val (lanes, laneWords) = Lanes.forCard(step)
         return Guidance(
             turn = NavText.turn(content?.maneuverType, content?.maneuverModifier),
             distance = NavText.distance(trip.progress.distanceToNextManeuver),
             road = sign.road,
             exit = sign.exit,
             toward = sign.toward,
-            // Only when some lanes don't work: arrows that are all the same say nothing.
-            lanes = if (laneWords != null) lanes else emptyList(),
+            lanes = lanes,
             laneWords = laneWords,
             // The step's own instruction is about how it started; the call at the move is
             // about the move ahead, which is what the card shows.

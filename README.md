@@ -39,8 +39,9 @@ stretch, it also warns 2 miles ahead, on top of the closer warnings.
 When some lanes don't lead to the next move, the card shows a row of lane arrows, left to
 right: the lanes to use are filled in, the others are grey outlines. Under them it says
 which in words ("Use the right 2 lanes"). The lanes show as soon as that move is the next
-one, so there's time to move over, and the voice adds them to its warning ("In 1 mile, use
-the right lane to take exit 12").
+one, so there's time to move over. The voice adds them to its 1-mile or half-mile warning
+("In 1 mile, use the right lane to take exit 12"). When a turn comes too soon for a
+warning, the lanes are only shown, since it's too late to move over by then.
 
 Routes use toll roads when they're faster, like other map apps. Tap **No tolls** on the
 route card to keep away from them; the phone remembers that choice for later trips. It

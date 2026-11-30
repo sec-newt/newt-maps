@@ -21,7 +21,8 @@ class LanesTest {
         assertEquals("Use the left 2 lanes", Lanes.words(listOf(true, true, false)))
         assertEquals("Use the middle lane", Lanes.words(listOf(false, true, false)))
         assertEquals("Use the middle 2 lanes", Lanes.words(listOf(false, true, true, false)))
-        assertEquals(Lanes.SHOWN, Lanes.words(listOf(true, false, true)))
+        assertEquals("Use lanes 1 and 3 from the left", Lanes.words(listOf(true, false, true)))
+        assertEquals("Use lanes 1, 3 and 4 from the left", Lanes.words(listOf(true, false, true, true, false)))
     }
 
     @Test
@@ -35,6 +36,8 @@ class LanesTest {
     fun `a lane shows the way it's used, or its first arrow`() {
         assertEquals(LaneArrow(Turn.SLIGHT_RIGHT, true), Lanes.arrow(LaneInfo(true, listOf("straight", "slight right"), "slight right")))
         assertEquals(LaneArrow(Turn.STRAIGHT, false), Lanes.arrow(LaneInfo(false, listOf("straight", "slight right"), null)))
+        // Valhalla didn't say which arrow: the one matching the move.
+        assertEquals(LaneArrow(Turn.SLIGHT_RIGHT, true), Lanes.arrow(LaneInfo(true, listOf("straight", "slight right"), null), "slight right"))
         assertEquals(Turn.LEFT, Lanes.direction("left"))
         assertEquals(Turn.STRAIGHT, Lanes.direction("merge to left"))
     }
@@ -88,12 +91,31 @@ class LanesTest {
     }
 
     @Test
-    fun `with no early warning the call at the move says it`() {
+    fun `with no early warning the lanes are only shown, not said too late`() {
         val short = exitStep.copy(spokenInstructions = exitStep.spokenInstructions.takeLast(1))
         assertEquals(
-            "Use the right lane to take exit 12 on the right toward Elm Street.",
+            "Take exit 12 on the right toward Elm Street.",
             Lanes.addTo(route(short)).steps[0].spokenInstructions.single().text,
         )
+    }
+
+    @Test
+    fun `the card gets the lanes and words, or nothing when every lane works`() {
+        val (lanes, words) = Lanes.forCard(exitStep)
+        assertEquals(5, lanes.size)
+        assertEquals("Use the right lane", words)
+        val allWork = exitStep.copy(
+            visualInstructions = exitStep.visualInstructions.map { sign ->
+                sign.copy(subContent = sign.subContent?.copy(laneInfo = sign.subContent!!.laneInfo!!.map { it.copy(active = true) }))
+            },
+        )
+        assertEquals(emptyList<LaneArrow>() to null, Lanes.forCard(allWork))
+        assertEquals(emptyList<LaneArrow>() to null, Lanes.forCard(null))
+    }
+
+    @Test
+    fun `road names keep their capitals`() {
+        assertEquals("In 1 mile, use the right lane to I 30 West.", Lanes.withLanes("In 1 mile, I 30 West.", "Use the right lane"))
     }
 
     @Test

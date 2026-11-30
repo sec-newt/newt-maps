@@ -15,16 +15,31 @@ data class LaneArrow(val turn: Turn, val usable: Boolean)
  */
 object Lanes {
 
-    /** For lanes that aren't side by side: the arrows say which; it isn't spoken. */
-    const val SHOWN = "Use the lanes shown"
-
     /** The lanes for [step]'s move, or empty when Valhalla has none. */
-    fun of(step: RouteStep?): List<LaneArrow> =
-        step?.visualInstructions?.firstNotNullOfOrNull { it.subContent?.laneInfo?.takeIf { lanes -> lanes.isNotEmpty() } }
-            ?.map(::arrow).orEmpty()
+    fun of(step: RouteStep?): List<LaneArrow> {
+        val sign = step?.visualInstructions?.firstOrNull { !it.subContent?.laneInfo.isNullOrEmpty() } ?: return emptyList()
+        val move = sign.primaryContent.maneuverModifier?.let(::modifierWord)
+        return sign.subContent!!.laneInfo!!.map { arrow(it, move) }
+    }
 
-    fun arrow(lane: LaneInfo): LaneArrow =
-        LaneArrow(direction(if (lane.active) lane.activeDirection ?: lane.directions.firstOrNull() else lane.directions.firstOrNull()), lane.active)
+    /** What the card shows: the lane arrows and their words, or nothing when every lane works. */
+    fun forCard(step: RouteStep?): Pair<List<LaneArrow>, String?> {
+        val lanes = of(step)
+        val words = words(lanes.map { it.usable }) ?: return emptyList<LaneArrow>() to null
+        return lanes to words
+    }
+
+    /**
+     * A usable lane shows the way it's used. When Valhalla doesn't say which of its arrows
+     * that is, the one matching the move ([move]: "slight right") is used, then its first.
+     */
+    fun arrow(lane: LaneInfo, move: String? = null): LaneArrow {
+        val word = if (lane.active) lane.activeDirection ?: lane.directions.firstOrNull { it == move } ?: lane.directions.firstOrNull()
+        else lane.directions.firstOrNull()
+        return LaneArrow(direction(word), lane.active)
+    }
+
+    private fun modifierWord(modifier: uniffi.ferrostar.ManeuverModifier): String = modifier.name.lowercase(Locale.US).replace('_', ' ')
 
     /** Valhalla's lane direction words, as arrows. */
     fun direction(word: String?): Turn = when (word) {
@@ -46,7 +61,11 @@ object Lanes {
         val picked = usable.indices.filter { usable[it] }
         if (picked.isEmpty() || picked.size == usable.size) return null
         val together = picked.last() - picked.first() + 1 == picked.size
-        if (!together) return SHOWN
+        // Lanes that aren't side by side, counted from the left: "Use lanes 1 and 3 from the left".
+        if (!together) {
+            val numbers = picked.map { it + 1 }
+            return "Use lanes ${numbers.dropLast(1).joinToString(", ")} and ${numbers.last()} from the left"
+        }
         val which = when {
             picked.last() == usable.lastIndex -> "right"
             picked.first() == 0 -> "left"
@@ -58,7 +77,7 @@ object Lanes {
     /**
      * [route] with the lanes added to each move's early spoken warning: "In 1 mile, use the
      * right lane to take exit 12 on the right." The warning is the closest "In ..." call
-     * before the move; with none, the call at the move itself gets it.
+     * before the move; with none, the lanes are only shown.
      */
     fun addTo(route: Route): Route {
         var changed = false
@@ -67,15 +86,13 @@ object Lanes {
     }
 
     private fun withLaneCall(step: RouteStep): RouteStep {
-        val words = words(of(step).map { it.usable })?.takeIf { it != SHOWN } ?: return step
+        val words = words(of(step).map { it.usable }) ?: return step
         val calls = step.spokenInstructions
-        val moves = calls.filter { !HighwayCalls.isContinueFor(it.text) }
-        val atMove = moves.minByOrNull { it.triggerDistanceBeforeManeuver } ?: return step
         // The closest early warning, but not the 2-mile one: the lanes matter nearer the move.
-        val early = moves.filter { it.text.startsWith("In ") && it !== atMove && it.triggerDistanceBeforeManeuver < HighwayCalls.TWO_MILES - 1 }
-            .minByOrNull { it.triggerDistanceBeforeManeuver }
-        val target = early ?: atMove
-        return step.copy(spokenInstructions = calls.map { if (it === target) it.copy(text = withLanes(it.text, words), ssml = null) else it })
+        // With no early warning, nothing is said: at the move itself it's too late to change lanes.
+        val early = calls.filter { it.text.startsWith("In ") && it.triggerDistanceBeforeManeuver < HighwayCalls.TWO_MILES - 1 }
+            .minByOrNull { it.triggerDistanceBeforeManeuver } ?: return step
+        return step.copy(spokenInstructions = calls.map { if (it === early) it.copy(text = withLanes(it.text, words), ssml = null) else it })
     }
 
     /**
@@ -92,5 +109,9 @@ object Lanes {
         }
     }
 
-    private fun String.lowercaseFirst() = replaceFirstChar { it.lowercase(Locale.US) }
+    private val VERBS = setOf("Take", "Turn", "Keep", "Continue", "Merge", "Bear", "Exit", "Make", "Enter", "Go", "Stay", "Drive", "Head", "Use")
+
+    /** "Take exit 12" becomes "take exit 12"; a road name like "I 30 West" keeps its capitals. */
+    private fun String.lowercaseFirst() =
+        if (substringBefore(' ') in VERBS) replaceFirstChar { it.lowercase(Locale.US) } else this
 }

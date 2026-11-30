@@ -39,10 +39,9 @@ object Lanes {
         // The call that really says the lanes, not any "In ..." call (the arrival one, say).
         val words = words(of(step).map { it.usable })
         val call = words?.let { w -> step.spokenInstructions.filter { it.text.contains(w, ignoreCase = true) }.maxOfOrNull { it.triggerDistanceBeforeManeuver } } ?: 0.0
-        return maxOf(minOf(sign, HALF_MILE), call)
+        return maxOf(minOf(sign, ArrivalCallouts.HALF_MILE), call)
     }
 
-    private const val HALF_MILE = 804.672
 
     /**
      * What the card shows [metersLeft] before [step]'s move: the lane arrows with their words

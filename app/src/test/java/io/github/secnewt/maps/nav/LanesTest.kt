@@ -127,7 +127,7 @@ class LanesTest {
         // No lane warning was said; an "In ..." call about something else is there.
         val other = exitStep.copy(
             spokenInstructions = listOf(
-                uniffi.ferrostar.SpokenInstruction("In half a mile, your destination will be on the right.", null, 804.0, java.util.UUID.randomUUID()),
+                uniffi.ferrostar.SpokenInstruction("In 1 mile, your destination will be on the right.", null, 1609.0, java.util.UUID.randomUUID()),
             ),
             visualInstructions = listOf(exitStep.visualInstructions[1].copy(triggerDistanceBeforeManeuver = 15_000.0)),
         )

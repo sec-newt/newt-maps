@@ -40,7 +40,7 @@ When some lanes don't lead to the next move, the voice says which to use in its 
 half-mile warning ("In 1 mile, use the right lane to take exit 12"), and from then on the
 card shows a row of lane arrows, left to right: the lanes to use are filled in, the others
 are grey outlines. Screen readers say which in words ("Use the right 2 lanes"). When a turn
-comes too soon for a warning, the arrows show for about the last quarter mile and nothing
+comes too soon for a warning, the arrows show near it (at most the last half mile) and nothing
 is said, since it's too late to talk someone over by then.
 
 Routes use toll roads when they're faster, like other map apps. Tap **No tolls** on the

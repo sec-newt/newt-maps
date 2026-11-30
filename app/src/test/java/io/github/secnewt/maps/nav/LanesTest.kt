@@ -135,6 +135,15 @@ class LanesTest {
     }
 
     @Test
+    fun `a lane call nearer than the sign still sets when the arrows come`() {
+        // A joined step: its lane sign was stretched to the whole step, the lane call is at 200 m.
+        val joined = Lanes.addTo(
+            route(exitStep.copy(spokenInstructions = listOf(uniffi.ferrostar.SpokenInstruction("In 200 feet, Take exit 12.", null, 200.0, java.util.UUID.randomUUID())))),
+        ).steps[0].let { it.copy(visualInstructions = listOf(it.visualInstructions[1].copy(triggerDistanceBeforeManeuver = 5000.0))) }
+        assertEquals(200.0, Lanes.showFrom(joined), 0.01)
+    }
+
+    @Test
     fun `nothing on the card when every lane works`() {
         val allWork = exitStep.copy(
             visualInstructions = exitStep.visualInstructions.map { sign ->

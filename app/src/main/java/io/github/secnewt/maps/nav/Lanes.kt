@@ -39,7 +39,8 @@ object Lanes {
         // The call that really says the lanes, not any "In ..." call (the arrival one, say).
         val words = words(of(step).map { it.usable })
         val call = words?.let { w -> step.spokenInstructions.filter { it.text.contains(w, ignoreCase = true) }.maxOfOrNull { it.triggerDistanceBeforeManeuver } } ?: 0.0
-        return maxOf(minOf(sign, ArrivalCallouts.HALF_MILE), call)
+        // The spoken lane call when there is one, so the arrows come with it; else the sign.
+        return if (call > 0.0) call else minOf(sign, ArrivalCallouts.HALF_MILE)
     }
 
 

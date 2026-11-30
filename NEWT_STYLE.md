@@ -24,9 +24,10 @@ text, high contrast, big touch targets, and words next to icons.
   Atkinson Hyperlegible for names and text, JetBrains Mono for numbers.
   Body and title text is 8% smaller than Material's defaults; the phone's own
   font size still applies on top.
-- **Icon:** the solid blue-to-purple newt on near-black, with a colored badge
-  for each app (Phone: green handset). Same newt in every app; only the badge
-  changes. No glow on the small icon.
+- **Icon:** each app has its own color, never shared, and one big dark symbol
+  (Phone: a handset on green), drawn over a faint newt that marks it as a Newt app.
+  Telling the apps apart at share-sheet size comes first. All icons are drawn by
+  `scripts/make-icon.py` in the template. No glow on the small icon.
 
 ## Behavior
 

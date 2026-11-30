@@ -82,4 +82,26 @@ class NavTextTest {
         assertEquals(listOf(mapOf("lat" to 32.85, "lon" to -96.64)), options["exclude_locations"])
         assertEquals(null, NavText.valhallaOptions(RouteOptions(true))["exclude_locations"])
     }
+
+    @Test
+    fun `an exit ramp named after the freeway I'm on shows where it leads`() {
+        val sign = NavText.sign("Example Freeway", "Elm Street", listOf("12"), "Example Freeway", "x")
+        assertEquals(Sign(exit = "Exit 12", road = "Elm Street", toward = null), sign)
+    }
+
+    @Test
+    fun `a sign shows the exit, the road and where it leads`() {
+        assertEquals(
+            Sign(exit = "Exit 45", road = "I 35E: Denton, Waco", toward = null),
+            NavText.sign("I 35E: Denton, Waco", null, listOf("45"), "", "x"),
+        )
+        assertEquals(
+            Sign(exit = null, road = "North Central Expressway", toward = "US 75 South: Dallas"),
+            NavText.sign("North Central Expressway", "US 75 South: Dallas", emptyList(), "Example Freeway", "x"),
+        )
+        // A plain turn: just the street.
+        assertEquals(Sign(exit = null, road = "Main Street", toward = null), NavText.sign("Main Street", null, emptyList(), "Elm Street", "x"))
+        // No sign at all: the fallback.
+        assertEquals(Sign(exit = null, road = "Elm Street", toward = null), NavText.sign(null, null, emptyList(), "Elm Street", "Elm Street"))
+    }
 }

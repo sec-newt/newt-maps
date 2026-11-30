@@ -34,6 +34,28 @@ object NavText {
     fun arrival(secondsFromNow: Double, now: LocalTime = LocalTime.now()): String =
         now.plusSeconds(secondsFromNow.toLong()).format(DateTimeFormatter.ofPattern("h:mm a", Locale.US))
 
+    /**
+     * What the card says about the next move, like a highway sign: the exit number, the road,
+     * and where it leads. Valhalla sometimes names an exit ramp after the freeway I'm already
+     * on ("Example Freeway", exit 12, toward "Elm Street"); then the road shown is
+     * where it leads, so the card never just names the road I'm on.
+     */
+    fun sign(primary: String?, secondary: String?, exitNumbers: List<String>, onRoad: String?, fallback: String): Sign {
+        val main = primary?.takeIf { it.isNotBlank() }
+        val toward = secondary?.takeIf { it.isNotBlank() }
+        val sameRoad = main != null && onRoad != null && main.equals(onRoad, ignoreCase = true)
+        val road = when {
+            main == null -> toward ?: fallback
+            sameRoad && toward != null -> toward
+            else -> main
+        }
+        return Sign(
+            exit = exitNumbers.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.joinToString("/", prefix = "Exit "),
+            road = road,
+            toward = toward?.takeIf { !it.equals(road, ignoreCase = true) },
+        )
+    }
+
     /** Which arrow to show for a maneuver. */
     fun turn(type: ManeuverType?, modifier: ManeuverModifier?): Turn = when (type) {
         ManeuverType.ARRIVE -> Turn.ARRIVE
@@ -81,6 +103,9 @@ object NavText {
         if (options.avoid.isNotEmpty()) put("exclude_locations", options.avoid.map { mapOf("lat" to it.lat, "lon" to it.lng) })
     }
 }
+
+/** The next move as the card shows it: "Exit 12", "I 30 West", toward "Fort Worth". */
+data class Sign(val exit: String?, val road: String, val toward: String?)
 
 /** The arrow for the next turn. */
 enum class Turn {

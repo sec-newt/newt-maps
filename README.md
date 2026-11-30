@@ -28,6 +28,14 @@ apps, so music from other apps gets quieter while it talks, and its own voice do
 Over car Bluetooth, the phone's media volume sets how loud it is. Turning the phone
 sideways keeps the route, the place shown on the map and a trip in progress.
 
+The card at the top always shows your next move, even when it's miles away. For an exit,
+it shows the exit number in green ("Exit 12"), the road it leads to, and the places it
+heads toward, like a highway sign. When the road you're on just changes its name, the card
+and the voice skip that and go straight to the move after it. Getting onto a long stretch,
+the voice says how long you'll be on it and where you'll leave it ("Continue on I 99 for
+5 miles, then take exit 12"). Before a highway exit, ramp, fork or merge at the end of a long
+stretch, it also warns 2 miles ahead, on top of the closer warnings.
+
 Routes use toll roads when they're faster, like other map apps. Tap **No tolls** on the
 route card to keep away from them; the phone remembers that choice for later trips. It
 still uses a short toll stretch when there's no sensible way around one.

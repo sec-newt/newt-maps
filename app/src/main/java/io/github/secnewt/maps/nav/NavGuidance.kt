@@ -16,12 +16,23 @@ object NavGuidance {
         val content = trip.visualInstruction?.primaryContent
         val step = trip.remainingSteps.firstOrNull()
         val next = trip.remainingSteps.getOrNull(1)
-        val road = content?.text?.takeIf { it.isNotBlank() } ?: step?.roadName ?: step?.instruction.orEmpty()
+        val sign = NavText.sign(
+            primary = content?.text,
+            secondary = trip.visualInstruction?.secondaryContent?.text,
+            exitNumbers = content?.exitNumbers.orEmpty(),
+            onRoad = step?.roadName,
+            fallback = step?.roadName ?: step?.instruction.orEmpty(),
+        )
         return Guidance(
             turn = NavText.turn(content?.maneuverType, content?.maneuverModifier),
             distance = NavText.distance(trip.progress.distanceToNextManeuver),
-            road = road,
-            spoken = step?.instruction ?: road,
+            road = sign.road,
+            exit = sign.exit,
+            toward = sign.toward,
+            // The step's own instruction is about how it started; the call at the move is
+            // about the move ahead, which is what the card shows.
+            spoken = step?.spokenInstructions?.let(HighwayCalls::atMove)
+                ?: listOfNotNull(sign.exit, sign.road, sign.toward?.let { "toward $it" }).joinToString(", "),
             // Worth showing only when the next turn comes right after this one.
             then = next?.takeIf { (step?.distance ?: Double.MAX_VALUE) < 400 }?.let { n ->
                 n.visualInstructions.firstOrNull()?.primaryContent?.text?.let { "Then $it" }

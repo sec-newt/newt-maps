@@ -49,3 +49,6 @@ still uses a short toll stretch when there's no sensible way around one.
 
 **One-time setup:** Android won't let a third-party app take google.com or apple.com links
 by itself. Open Newt Maps → **Turn on link opening** → Add links → turn on every link.
+- **Black ICE colors:** follows Newt Home. Type `ice on` at Newt Home's prompt and this app
+  uses the same neon cyan-on-black colors in dark mode; `ice off` goes back to Tokyo Night.
+  Light mode stays as it is.

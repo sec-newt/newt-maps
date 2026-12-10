@@ -39,6 +39,12 @@ class HomeScreenTest {
     @Test fun needsTurningOnLargeText() =
         composeRule.newtScreenshot("home-turnon-200pct", dark = true, fontScale = 2f) { HomeScreen(linksNeedTurningOn = true, onTurnOn = {}, mapApp = "Organic Maps") }
 
+    /** Black ICE: the colors Newt Home shares with `ice on`. */
+    @Test fun homeSetIce() =
+        composeRule.newtScreenshot("settings-home-ice", dark = true, theme = { d, c -> io.github.secnewt.ui.NewtTheme(darkTheme = d, palette = io.github.secnewt.ui.NewtPalette.BLACK_ICE, content = c) }) {
+            HomeScreen(linksNeedTurningOn = false, onTurnOn = {}, onBack = {}, mapApp = "Organic Maps", home = "1234 Main St, Garland")
+        }
+
     @Test fun homeSetDark() =
         composeRule.newtScreenshot("settings-home-dark", dark = true) {
             HomeScreen(linksNeedTurningOn = false, onTurnOn = {}, onBack = {}, mapApp = "Organic Maps", home = "1234 Main St, Garland")

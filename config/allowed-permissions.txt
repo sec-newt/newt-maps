@@ -19,3 +19,7 @@ android.permission.ACCESS_COARSE_LOCATION
 
 # Added by MapLibre: lets the map notice when the connection comes back, to finish loading.
 android.permission.ACCESS_NETWORK_STATE
+
+# Follows Newt Home's colors (Tokyo Night or Black ICE).
+# A Newt-only (signature) permission: only apps signed with the Newt key can have it.
+io.github.secnewt.home.permission.READ_LOOK

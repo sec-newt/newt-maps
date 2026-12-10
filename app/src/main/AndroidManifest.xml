@@ -26,6 +26,15 @@
         </intent>
     </queries>
 
+    <!-- Follows Newt Home's colors (Tokyo Night or Black ICE). Newt Home grants this only to apps
+         signed with the Newt key; it says only which look and colors, and nobody is asked. -->
+    <uses-permission android:name="io.github.secnewt.home.permission.READ_LOOK" />
+
+    <queries>
+        <!-- Newt Home's look setting (see above), and no other app's data. -->
+        <provider android:authorities="io.github.secnewt.home.look" />
+    </queries>
+
     <application
         android:networkSecurityConfig="@xml/network_security_config"
         android:allowBackup="false"

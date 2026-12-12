@@ -120,7 +120,7 @@ class Navigator(context: Context) {
             throw e
         } catch (e: java.io.IOException) {
             android.util.Log.w("Navigator", "route request failed", e)
-            throw RouteProblem("Couldn't reach the route server on persephone. Is it on, and is Tailscale connected?")
+            throw RouteProblem("Couldn't reach the route server on zeus. Is it on, and is Tailscale connected?")
         } catch (e: Exception) {
             // The server answered, but the answer couldn't be used: say so, with the reason,
             // instead of blaming the network.
@@ -156,7 +156,7 @@ class Navigator(context: Context) {
             }
         } catch (e: java.io.IOException) {
             android.util.Log.w("Navigator", "locate failed", e)
-            throw RouteProblem("Couldn't reach the route server on persephone. Is it on, and is Tailscale connected?")
+            throw RouteProblem("Couldn't reach the route server on zeus. Is it on, and is Tailscale connected?")
         }
     }
 
@@ -219,12 +219,12 @@ object VoiceAudio {
 }
 
 /**
- * Where routes come from: Valhalla on persephone, reached over Tailscale. Plain HTTP is
- * allowed to this one address only (res/xml/network_security_config.xml); the move to the
- * Proxmox server changes it here and there.
+ * Where routes come from: Valhalla on zeus, reached over Tailscale. Plain HTTP is
+ * allowed to this one address only (res/xml/network_security_config.xml); moving the server
+ * changes it here and there.
  */
 object RouteServer {
-    const val HOST = "100.113.230.33"
+    const val HOST = "100.94.161.114"
     const val URL = "http://$HOST:8002/route"
     const val LOCATE_URL = "http://$HOST:8002/locate"
 }

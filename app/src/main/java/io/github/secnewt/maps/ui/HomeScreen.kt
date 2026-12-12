@@ -127,7 +127,7 @@ fun HomeScreen(
                 NewtSettingsCard("Driving", icon = Icons.Filled.Settings) {
                     NewtSwitchRow("Practice drives", practice, onPractice, hint = "Drives the route by itself, so you can try it")
                     NewtInfo(
-                        "Routes come from your own server on persephone, over Tailscale. The map comes from OpenFreeMap, " +
+                        "Routes come from your own server on zeus, over Tailscale. The map comes from OpenFreeMap, " +
                             "using OpenStreetMap data; it sees which area you look at, not who you are. Search uses " +
                             "Photon (komoot's public server, OpenStreetMap data) and sends what you type plus your " +
                             "location or the map's middle, so nearby places come first. Links are looked up with " +

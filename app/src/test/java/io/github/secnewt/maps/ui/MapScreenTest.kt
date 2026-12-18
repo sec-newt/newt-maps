@@ -231,6 +231,8 @@ class MapScreenTest {
     @Test fun drivingSpeedOverLight() = composeRule.newtScreenshot("driving-speed-over-light", dark = false) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40)) }
     @Test fun drivingSpeedLargeText() = composeRule.newtScreenshot("driving-speed-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40), following = false) }
 
+    @Test fun drivingSpeed130Percent() = composeRule.newtScreenshot("driving-speed-130pct", dark = true, fontScale = 1.3f) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40), following = false) }
+
     @Test fun speedReadsOutAsOneSentence() {
         composeRule.setContent { NewtTheme(darkTheme = true) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40)) } }
         composeRule.onNodeWithContentDescription("Going 47 miles an hour, speed limit 40, over the limit").assertExists()

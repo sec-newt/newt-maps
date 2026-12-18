@@ -46,7 +46,9 @@ object NavGuidance {
             muted = muted,
             rerouting = state.isCalculatingNewRoute,
             practice = practice,
-            speedLimit = SpeedLimit.mph(trip.annotationJson),
+            // Off the route, the route's limit is for a road I'm not on: hide it until the new route.
+            speedLimit = SpeedLimit.mph(trip.annotationJson)
+                .takeUnless { state.isCalculatingNewRoute || trip.deviation is uniffi.ferrostar.RouteDeviation.Deviation },
             speed = SpeedLimit.mphFromMetersPerSecond(trip.userLocation.speed?.value),
         )
     }

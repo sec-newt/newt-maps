@@ -486,7 +486,9 @@ internal fun SpeedGauge(speed: Int?, limit: Int?, modifier: Modifier = Modifier)
         Box(modifier)
         return
     }
-    val over = io.github.secnewt.maps.nav.SpeedLimit.isOver(speed, limit)
+    var wasOver by remember { mutableStateOf(false) }
+    val over = io.github.secnewt.maps.nav.SpeedLimit.isOver(speed, limit, wasOver)
+    androidx.compose.runtime.SideEffect { wasOver = over }
     val spoken = listOfNotNull(
         speed?.let { "Going $it miles an hour" },
         limit?.let { "speed limit $it" },

@@ -52,6 +52,11 @@ button on the map finds a route home in one tap.
 says what's on ("No tolls · avoiding 1 road") and opens the switches: No tolls, No highways,
 Shortest, and the roads you've marked to avoid.
 
+**Add a stop on the way:** while driving, tap **+** on the bar at the bottom. The search box
+comes back (the voice keeps going); find the gas station or restaurant, then tap **Add stop**
+on its card. The route goes there first, then on to where you were headed. **Back to trip**
+(or Back) returns to the directions without adding anything.
+
 **While driving**, drag the map to look around and a **Re-center** button appears; tap it to
 follow your arrow again. When the map is following you, the same button says **Overview** and
 shows the whole route.

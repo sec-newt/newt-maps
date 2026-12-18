@@ -46,6 +46,7 @@ import io.github.secnewt.maps.nav.NavGuidance
 import io.github.secnewt.maps.nav.RouteOptions
 import io.github.secnewt.maps.nav.Navigator
 import io.github.secnewt.maps.nav.RouteProblem
+import io.github.secnewt.maps.nav.StopOrder
 import io.github.secnewt.maps.nav.TollChoice
 import com.stadiamaps.ferrostar.core.location.toAndroidLocation
 import uniffi.ferrostar.Route
@@ -173,6 +174,8 @@ class MainActivity : ComponentActivity() {
         val currentOptions = { roadsVersion.let { RouteOptions(avoidTolls, avoidHighways, avoided.activeSpots(), shortest) } }
         val options = currentOptions()
         var driving by remember { mutableStateOf(false) }
+        // Mid-trip, looking for a stop on the way: the search and cards come back.
+        var addingStop by remember { mutableStateOf(false) }
         var muted by remember { mutableStateOf(false) }
         val navState by remember(options) { navigator.state(options) }.collectAsState()
         val guidance = if (driving) NavGuidance.from(navState, muted, practice.value) else null
@@ -202,6 +205,9 @@ class MainActivity : ComponentActivity() {
             Unit
         }
         val stopDriving = {
+            addingStop = false
+            // A stop still being looked up mustn't restart the trip after it ends.
+            routeJob?.cancel()
             navigator.stop()
             driving = false
             route = null
@@ -245,6 +251,8 @@ class MainActivity : ComponentActivity() {
             if (handed.directions) findRoute(handed.place)
         }
         if (driving) BackHandler { stopDriving() }
+        // Finding a stop: Back returns to the trip (a card open on top closes first).
+        if (driving && addingStop) BackHandler { routeJob?.cancel(); addingStop = false; results = null; controller.clearPlace(); controller.recenter() }
         if (route != null && !driving) BackHandler { route = null; controller.clearRoute() }
         if (card != null) BackHandler { closeCard() }
         MapScreen(
@@ -366,6 +374,46 @@ class MainActivity : ComponentActivity() {
             },
             following = controller.following.value,
             onRecenter = { controller.recenter() },
+            onAddStop = { addingStop = true; card = null; results = null; controller.stopFollowing() },
+            addingStop = addingStop && driving,
+            onBackToTrip = {
+                routeJob?.cancel()
+                addingStop = false
+                card = null
+                results = null
+                controller.clearPlace()
+                controller.recenter()
+            },
+            onStopHere = { stop ->
+                val dest = destination
+                val trip = navState.tripState as? uniffi.ferrostar.TripState.Navigating
+                if (dest != null && trip != null) {
+                    card = MapCard.Note("Adding ${stop.name} as a stop…")
+                    routeJob?.cancel()
+                    routeJob = scope.launch {
+                        try {
+                            // The new stop where it adds the least driving among any stops still
+                            // ahead; the destination stays last.
+                            val here = trip.userLocation.coordinates.let { it.lat to it.lng }
+                            val ahead = StopOrder.stillAhead(trip.remainingWaypoints.map { it.coordinate.lat to it.coordinate.lng })
+                            val via = StopOrder.insert(here, ahead, dest.lat to dest.lng, stop.lat to stop.lng)
+                            val found = navigator.route(dest.lat, dest.lng, currentOptions(), via)
+                            // Ended, or backed out, while it was being looked up: leave it.
+                            if (!driving || !addingStop) return@launch
+                            navigator.start(found, currentOptions(), practice.value)
+                            addingStop = false
+                            card = null
+                            results = null
+                            controller.clearPlace()
+                            controller.recenter()
+                        } catch (problem: RouteProblem) {
+                            card = MapCard.Note(problem.message.orEmpty())
+                        }
+                    }
+                } else {
+                    card = MapCard.Note("Can't add a stop just now. Try again in a moment.")
+                }
+            },
             onOverview = { controller.overview() },
             avoid = AvoidActions(
                 roads = roadsVersion.let { avoided.roads.map { r -> RoadChoice(r.name, r.on) } },

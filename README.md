@@ -56,6 +56,12 @@ Shortest, and the roads you've marked to avoid.
 follow your arrow again. When the map is following you, the same button says **Overview** and
 shows the whole route.
 
+**Directions keep going in the background.** Switch to music, answer a text or let the screen
+lock, and the voice still calls every turn. While a trip is under way a notification shows the
+next turn ("0.3 mi · Main Street") and when you'll get there; tap it to come back to the map. It
+goes away when you arrive or tap Stop. The first trip asks to allow notifications; say no and
+the voice still works, the notification is just hidden. Swiping Newt Maps away ends the trip.
+
 Routes use toll roads when they're faster, like other map apps. Tap **Route options** on the
 route card, then **No tolls**, to keep away from them; the phone remembers that choice for later trips. It
 still uses a short toll stretch when there's no sensible way around one.

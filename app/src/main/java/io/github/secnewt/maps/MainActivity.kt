@@ -46,6 +46,8 @@ import io.github.secnewt.maps.saved.HomeShortcut
 import io.github.secnewt.maps.saved.RecentPlaces
 import io.github.secnewt.maps.map.SunTimes
 import androidx.compose.runtime.produceState
+import io.github.secnewt.maps.nav.DrivingNote
+import io.github.secnewt.maps.nav.DrivingService
 import io.github.secnewt.maps.nav.NavGuidance
 import io.github.secnewt.maps.nav.RouteOptions
 import io.github.secnewt.maps.nav.Navigator
@@ -61,7 +63,10 @@ import io.github.secnewt.maps.ui.MapScreen
 import io.github.secnewt.maps.ui.linkHostsAllOn
 import io.github.secnewt.ui.NewtTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
@@ -84,6 +89,8 @@ class MainActivity : ComponentActivity() {
     private val driveHome = mutableStateOf(false)
     // Dark map and screen after sunset, even with the phone set to light (Settings switch).
     private val nightMap = mutableStateOf(true)
+    // Keeps the driving notification's next turn current, even with the screen off.
+    private var tripNote: kotlinx.coroutines.Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -186,6 +193,8 @@ class MainActivity : ComponentActivity() {
             afterPermission = null
             if (granted.values.any { it }) next?.invoke() else card = MapCard.Note("Location is off for Newt Maps. Turn it on in Settings to see where you are.")
         }
+        // The driving notification. The trip runs the same without it; it's only hidden.
+        val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
         val withLocation = { action: () -> Unit ->
             val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -242,6 +251,7 @@ class MainActivity : ComponentActivity() {
             Unit
         }
         val stopDriving = {
+            endTripNote()
             navigator.stop()
             driving = false
             route = null
@@ -430,6 +440,10 @@ class MainActivity : ComponentActivity() {
                     controller.clearPlace()
                     controller.startDriving(this, puck)
                     driving = true
+                    startTripNote(currentOptions())
+                    if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 }
             },
             following = controller.following.value,
@@ -513,8 +527,37 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Show the trip in a notification and keep it current. Collected here, not on screen,
+     * because the screen stops drawing when it's off and the turn must still update.
+     */
+    private fun startTripNote(options: RouteOptions) {
+        tripNote?.cancel()
+        DrivingService.start(this)
+        val practiceTrip = practice.value
+        tripNote = lifecycleScope.launch {
+            navigator.state(options)
+                .map { state -> if (NavGuidance.arrived(state)) null else NavGuidance.from(state, muted = false, practice = practiceTrip)?.let(DrivingNote::from) }
+                .distinctUntilChanged()
+                .collect { note ->
+                    if (note != null) DrivingService.update(this@MainActivity, note)
+                    else if (NavGuidance.arrived(navigator.state(options).value)) endTripNote()
+                }
+        }
+    }
+
+    /** Take the notification down. The collector stops first, so a late turn can't put it back. */
+    private fun endTripNote() {
+        tripNote?.cancel()
+        tripNote = null
+        DrivingService.stop(this)
+    }
+
     override fun onDestroy() {
-        if (isFinishing) navigator.shutdown()
+        if (isFinishing) {
+            endTripNote()
+            navigator.shutdown()
+        }
         super.onDestroy()
     }
 

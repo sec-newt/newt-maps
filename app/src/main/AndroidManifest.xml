@@ -8,6 +8,12 @@
     <!-- "Where am I" on the map. Asked for only when that button is first tapped. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Directions keep going with another app on top or the screen off: a notification with the
+         next turn shows while a trip is under way, and only then. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- Lets that notification show. Asked for when a trip is first started; the trip works without it. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- MapLibre asks for Wi-Fi state; the map works without it, so it's taken back out. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
 
@@ -98,6 +104,12 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- The trip, while the app isn't on screen (see the permissions above). Not exported. -->
+        <service
+            android:name=".nav.DrivingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
     </application>
 
 </manifest>

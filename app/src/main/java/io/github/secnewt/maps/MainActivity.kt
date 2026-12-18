@@ -119,13 +119,16 @@ class MainActivity : ComponentActivity() {
         var card by remember { mutableStateOf<MapCard?>(null) }
         // The last search's list, so closing a place picked from it goes back to the list.
         var results by remember { mutableStateOf<MapCard.Results?>(null) }
+        val scope = rememberCoroutineScope()
         val showResults = { list: MapCard.Results ->
             card = list
-            controller.showMany(list.hits.map { it.lat to it.lng })
+            controller.showMany((list.hits + list.recent).map { it.lat to it.lng })
         }
         val closeCard = {
             val list = results
-            if (card is MapCard.Place && list != null) {
+            // Back to a search's list. Not to the saved-and-recent list: picking from it
+            // changes it, so it would be out of date; tapping the box again shows it fresh.
+            if (card is MapCard.Place && list != null && list.query.isNotEmpty()) {
                 showResults(list)
             } else {
                 results = null
@@ -143,12 +146,12 @@ class MainActivity : ComponentActivity() {
         }
         val pick = { hit: SearchHit ->
             // Remembered for the empty search box. Saved places already show there.
-            if (!hit.saved) recent.add(SavedPlace(hit.name, hit.lat, hit.lng, hit.address.ifEmpty { null }))
+            // Written off the main thread; it's a file.
+            if (!hit.saved) SavedPlace(hit.name, hit.lat, hit.lng, hit.address.ifEmpty { null }).let { p -> scope.launch(Dispatchers.IO) { recent.add(p) } }
             card = MapCard.Place(hit.name, hit.lat, hit.lng, hit.address.ifEmpty { null })
             controller.show(hit.lat, hit.lng)
         }
         var searching by remember { mutableStateOf(false) }
-        val scope = rememberCoroutineScope()
         val dark = isSystemInDarkTheme()
         val puck = MaterialTheme.colorScheme.primary.toArgb()
         val follow = { if (!controller.followMe(this, puck)) card = MapCard.Note("The map is still loading. Try again in a moment.") }
@@ -370,9 +373,10 @@ class MainActivity : ComponentActivity() {
                 }
             },
             onClearRecent = {
-                recent.clear()
+                scope.launch(Dispatchers.IO) { recent.clear() }
+                // The list changes; the map stays where it is.
                 (card as? MapCard.Results)?.let { list ->
-                    if (list.hits.isEmpty()) closeCard() else list.copy(recent = emptyList()).let { results = it; showResults(it) }
+                    if (list.hits.isEmpty()) closeCard() else list.copy(recent = emptyList()).let { results = it; card = it }
                 }
             },
             onZoomIn = { controller.zoomBy(1.0) },

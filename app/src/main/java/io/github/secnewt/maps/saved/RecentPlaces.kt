@@ -14,18 +14,22 @@ import java.io.IOException
  */
 class RecentPlaces(private val file: File, private val max: Int = MAX) {
 
-    var places: List<SavedPlace> = emptyList()
+    // Changed off the main thread, read on it.
+    @Volatile var places: List<SavedPlace> = emptyList()
         private set
 
     init { load() }
 
-    /** Put [place] at the top; the same spot picked again moves up instead of showing twice. */
-    fun add(place: SavedPlace) {
-        places = (listOf(place) + places.filterNot { near(it, place.lat, place.lng) }).take(max)
+    /**
+     * Put [place] at the top; the same place picked again moves up instead of showing twice.
+     * Same means same name at the same spot: two shops next door both stay.
+     */
+    @Synchronized fun add(place: SavedPlace) {
+        places = (listOf(place) + places.filterNot { it.name == place.name && near(it, place.lat, place.lng) }).take(max)
         write()
     }
 
-    fun clear() {
+    @Synchronized fun clear() {
         places = emptyList()
         write()
     }
@@ -48,7 +52,14 @@ class RecentPlaces(private val file: File, private val max: Int = MAX) {
         }
     }
 
-    private fun write() {
+    // A failed write (full storage) loses only this list's newest change, never the app.
+    private fun write() = try {
+        writeFile()
+    } catch (e: IOException) {
+        android.util.Log.w("RecentPlaces", "couldn't save recent places", e)
+    }
+
+    private fun writeFile() {
         val list = JSONArray(places.map { p -> JSONObject().put("name", p.name).put("lat", p.lat).put("lng", p.lng).apply { p.address?.let { put("address", it) } } })
         val json = JSONObject().put("version", 1).put("places", list).toString(2)
         val temp = File(file.path + ".tmp")

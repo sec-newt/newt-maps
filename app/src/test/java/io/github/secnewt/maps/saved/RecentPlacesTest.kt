@@ -30,6 +30,17 @@ class RecentPlacesTest {
         assertEquals(listOf("Taco place", "Example Hardware"), recent.places.map { it.name })
     }
 
+    @Test fun shopsNextDoorBothStay() {
+        val recent = RecentPlaces(file).apply { add(tacos); add(hardware.copy(lat = tacos.lat + 0.0001, lng = tacos.lng)) }
+        assertEquals(listOf("Example Hardware", "Taco place"), recent.places.map { it.name })
+    }
+
+    @Test fun aFailedWriteDoesNotCrash() {
+        val recent = RecentPlaces(File(folder.newFolder("gone"), "sub/recent.json"))
+        recent.add(tacos)
+        assertEquals(listOf(tacos), recent.places)
+    }
+
     @Test fun keepsOnlyTheLastFew() {
         val recent = RecentPlaces(file, max = 3)
         (1..5).forEach { recent.add(SavedPlace("Place $it", 32.0 + it, -96.0)) }

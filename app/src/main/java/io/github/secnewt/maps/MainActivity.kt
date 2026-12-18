@@ -91,6 +91,8 @@ class MainActivity : ComponentActivity() {
     private val nightMap = mutableStateOf(true)
     // Keeps the driving notification's next turn current, even with the screen off.
     private var tripNote: kotlinx.coroutines.Job? = null
+    // Set when the trip finishes while the screen isn't drawing; the map shows "You've arrived" next time it is.
+    private val arrivedAway = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -265,10 +267,11 @@ class MainActivity : ComponentActivity() {
             if (driving && drivingLine.size >= 2) controller.drawRoute(drivingLine.map { it.lat to it.lng })
         }
         // While driving: move the arrow, keep the screen on, and finish on arrival.
-        LaunchedEffect(navState, driving) {
+        LaunchedEffect(navState, driving, arrivedAway.value) {
             if (!driving) return@LaunchedEffect
             (navState.tripState as? uniffi.ferrostar.TripState.Navigating)?.let { controller.drivingAt(it.snappedUserLocation.toAndroidLocation()) }
-            if (NavGuidance.arrived(navState)) {
+            if (NavGuidance.arrived(navState) || arrivedAway.value) {
+                arrivedAway.value = false
                 val name = destination?.name
                 stopDriving()
                 card = MapCard.Note(if (name != null) "You've arrived at $name." else "You've arrived.")
@@ -441,7 +444,11 @@ class MainActivity : ComponentActivity() {
                     controller.startDriving(this, puck)
                     driving = true
                     startTripNote(currentOptions())
-                    if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    // Asked once, on the first trip: a dialog at every start would get in the way.
+                    if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                        !navPrefs.getBoolean("asked_notifications", false)
+                    ) {
+                        navPrefs.edit().putBoolean("asked_notifications", true).apply()
                         askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }
@@ -541,7 +548,13 @@ class MainActivity : ComponentActivity() {
                 .distinctUntilChanged()
                 .collect { note ->
                     if (note != null) DrivingService.update(this@MainActivity, note)
-                    else if (NavGuidance.arrived(navigator.state(options).value)) endTripNote()
+                    else if (NavGuidance.arrived(navigator.state(options).value)) {
+                        // Arrived, maybe with the screen off: end the trip here, so location
+                        // stops now rather than when the app is next opened.
+                        endTripNote()
+                        navigator.stop()
+                        arrivedAway.value = true
+                    }
                 }
         }
     }
@@ -554,10 +567,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing) {
-            endTripNote()
-            navigator.shutdown()
-        }
+        // The trip belongs to this screen; a new one starts without it, so end it here
+        // either way rather than leave a notification nobody can update.
+        endTripNote()
+        if (isFinishing) navigator.shutdown() else navigator.stop()
         super.onDestroy()
     }
 

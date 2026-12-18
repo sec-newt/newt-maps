@@ -24,9 +24,13 @@ class DrivingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val words = intent?.let { DrivingNote(it.getStringExtra(EXTRA_TITLE).orEmpty(), it.getStringExtra(EXTRA_TEXT).orEmpty()) }
-            ?: DrivingNote.STARTING
-        startForeground(ID, notification(this, words), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        // Always first: Android ends the app if a started service doesn't do this in time,
+        // even one that's about to stop. The newest turn, in case it came in before this ran.
+        startForeground(ID, notification(this, latest), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        if (intent?.action == ACTION_STOP) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
         // If Android ends the app, the trip is gone too: don't come back on our own.
         return START_NOT_STICKY
     }
@@ -39,24 +43,36 @@ class DrivingService : Service() {
     companion object {
         private const val ID = 1
         private const val CHANNEL = "driving"
-        private const val EXTRA_TITLE = "title"
-        private const val EXTRA_TEXT = "text"
+        private const val ACTION_STOP = "io.github.secnewt.maps.STOP_DRIVING"
+
+        // Only touched on the main thread: the app's calls and the service's own.
+        private var latest = DrivingNote.STARTING
+        private var active = false
 
         /** Start showing the trip. Call while the app is on screen (Android requires it). */
-        fun start(context: Context, words: DrivingNote = DrivingNote.STARTING) {
+        fun start(context: Context) {
             channel(context)
-            context.startForegroundService(
-                Intent(context, DrivingService::class.java).putExtra(EXTRA_TITLE, words.title).putExtra(EXTRA_TEXT, words.text),
-            )
+            latest = DrivingNote.STARTING
+            active = true
+            context.startForegroundService(Intent(context, DrivingService::class.java))
         }
 
         /** Show the next turn. Works from the background, since it only replaces the notification. */
         fun update(context: Context, words: DrivingNote) {
+            if (!active) return
+            latest = words
             context.getSystemService(NotificationManager::class.java).notify(ID, notification(context, words))
         }
 
+        /**
+         * Take the notification down. Goes through the service rather than stopping it outright,
+         * so a trip ended right after it started can't stop it before it has shown itself.
+         */
         fun stop(context: Context) {
-            context.stopService(Intent(context, DrivingService::class.java))
+            if (!active) return
+            active = false
+            // The app counts as in use while its notification shows, so this is allowed.
+            context.startService(Intent(context, DrivingService::class.java).setAction(ACTION_STOP))
         }
 
         private fun channel(context: Context) {

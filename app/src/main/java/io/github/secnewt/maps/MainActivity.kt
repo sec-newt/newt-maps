@@ -91,6 +91,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             NewtTheme {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
+                // Drive home from the app icon goes to the map, even from Settings.
+                if (driveHome.value && showSettings) showSettings = false
                 if (showSettings) {
                     BackHandler { showSettings = false }
                     HomeScreen(
@@ -251,7 +253,15 @@ class MainActivity : ComponentActivity() {
             if (!wantHome) return@LaunchedEffect
             driveHome.value = false
             HomeShortcut.used(this@MainActivity)
-            if (driving) card = MapCard.Note("Stop driving first to go home.") else goHome()
+            if (driving) {
+                card = MapCard.Note("Stop driving first to go home.")
+            } else {
+                // Start clean, like a maps link: no old list to go back to, no old line.
+                results = null
+                route = null
+                controller.clearRoute()
+                goHome()
+            }
         }
         // A place from a maps link. Not while driving: the trip keeps the screen.
         val handed = incoming.value

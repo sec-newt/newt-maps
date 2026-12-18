@@ -25,8 +25,11 @@ object HomeShortcut {
         val shortcuts = context.getSystemService(ShortcutManager::class.java) ?: return
         if (!hasHome) {
             shortcuts.removeDynamicShortcuts(listOf(ID))
+            // A copy dragged onto the home screen can't be removed by the app, only greyed out.
+            shortcuts.disableShortcuts(listOf(ID), "Set a home in Newt Maps first")
             return
         }
+        shortcuts.enableShortcuts(listOf(ID))
         val info = ShortcutInfo.Builder(context, ID)
             .setShortLabel("Drive home")
             .setLongLabel("Drive home")

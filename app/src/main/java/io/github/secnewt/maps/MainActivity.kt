@@ -44,6 +44,8 @@ import io.github.secnewt.maps.map.NewtMap
 import io.github.secnewt.maps.nav.AvoidedRoads
 import io.github.secnewt.maps.saved.HomeShortcut
 import io.github.secnewt.maps.saved.RecentPlaces
+import io.github.secnewt.maps.map.SunTimes
+import androidx.compose.runtime.produceState
 import io.github.secnewt.maps.nav.NavGuidance
 import io.github.secnewt.maps.nav.RouteOptions
 import io.github.secnewt.maps.nav.Navigator
@@ -80,18 +82,36 @@ class MainActivity : ComponentActivity() {
     private val practice = mutableStateOf(false)
     // Set by the Drive home shortcut (long-press the app icon): find the route home.
     private val driveHome = mutableStateOf(false)
+    // Dark map and screen after sunset, even with the phone set to light (Settings switch).
+    private val nightMap = mutableStateOf(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         practice.value = navPrefs.getBoolean("practice", false)
+        nightMap.value = navPrefs.getBoolean("night_map", true)
         if (savedInstanceState == null) {
             incoming.value = Incoming.from(intent)
             driveHome.value = intent?.action == HomeShortcut.ACTION
         }
         HomeShortcut.sync(this, saved.home != null)
         setContent {
-            NewtTheme {
+            val systemDark = isSystemInDarkTheme()
+            // Checked every minute, where the map is (or I am). Worked out on the phone.
+            val night by produceState(false, nightMap.value) {
+                while (true) {
+                    value = nightMap.value && controller.near()?.let { (lat, lng) -> SunTimes.isNight(lat, lng) } == true
+                    // Soon again while the map is still loading, so the first look is right.
+                    kotlinx.coroutines.delay(if (controller.near() == null) 2_000 else 60_000)
+                }
+            }
+            val dark = systemDark || night
+            // Status bar icons light on the dark screen, dark on the light one.
+            LaunchedEffect(dark) {
+                val style = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(style, style)
+            }
+            NewtTheme(darkTheme = dark) {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
                 // Drive home from the app icon goes to the map, even from Settings.
                 if (driveHome.value && showSettings) showSettings = false
@@ -103,19 +123,21 @@ class MainActivity : ComponentActivity() {
                         onBack = { showSettings = false },
                         practice = practice.value,
                         onPractice = { on -> practice.value = on; navPrefs.edit().putBoolean("practice", on).apply() },
+                        nightMap = nightMap.value,
+                        onNightMap = { on -> nightMap.value = on; navPrefs.edit().putBoolean("night_map", on).apply() },
                         mapApp = remember { MapApps(this@MainActivity).installed().firstOrNull()?.label },
                         home = savedVersion.value.let { saved.home?.let { listOfNotNull(it.name, it.address).joinToString(", ") } },
                         onClearHome = { saved.clearHome(); savedChanged() },
                     )
                 } else {
-                    Map(onSettings = { showSettings = true })
+                    Map(dark, onSettings = { showSettings = true })
                 }
             }
         }
     }
 
     @androidx.compose.runtime.Composable
-    private fun Map(onSettings: () -> Unit) {
+    private fun Map(dark: Boolean, onSettings: () -> Unit) {
         var card by remember { mutableStateOf<MapCard?>(null) }
         // The last search's list, so closing a place picked from it goes back to the list.
         var results by remember { mutableStateOf<MapCard.Results?>(null) }
@@ -152,7 +174,6 @@ class MainActivity : ComponentActivity() {
             controller.show(hit.lat, hit.lng)
         }
         var searching by remember { mutableStateOf(false) }
-        val dark = isSystemInDarkTheme()
         val puck = MaterialTheme.colorScheme.primary.toArgb()
         val follow = { if (!controller.followMe(this, puck)) card = MapCard.Note("The map is still loading. Try again in a moment.") }
         // What to do once location is allowed: "where am I", or finding a route.

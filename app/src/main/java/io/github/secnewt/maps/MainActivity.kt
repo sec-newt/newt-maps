@@ -206,6 +206,8 @@ class MainActivity : ComponentActivity() {
         }
         val stopDriving = {
             addingStop = false
+            // A stop still being looked up mustn't restart the trip after it ends.
+            routeJob?.cancel()
             navigator.stop()
             driving = false
             route = null
@@ -250,7 +252,7 @@ class MainActivity : ComponentActivity() {
         }
         if (driving) BackHandler { stopDriving() }
         // Finding a stop: Back returns to the trip (a card open on top closes first).
-        if (driving && addingStop) BackHandler { addingStop = false; results = null; controller.clearPlace(); controller.recenter() }
+        if (driving && addingStop) BackHandler { routeJob?.cancel(); addingStop = false; results = null; controller.clearPlace(); controller.recenter() }
         if (route != null && !driving) BackHandler { route = null; controller.clearRoute() }
         if (card != null) BackHandler { closeCard() }
         MapScreen(
@@ -375,6 +377,7 @@ class MainActivity : ComponentActivity() {
             onAddStop = { addingStop = true; card = null; results = null; controller.stopFollowing() },
             addingStop = addingStop && driving,
             onBackToTrip = {
+                routeJob?.cancel()
                 addingStop = false
                 card = null
                 results = null
@@ -389,9 +392,14 @@ class MainActivity : ComponentActivity() {
                     routeJob?.cancel()
                     routeJob = scope.launch {
                         try {
-                            // The new stop first, then any stops still ahead, then the destination.
-                            val via = listOf(stop.lat to stop.lng) + StopOrder.stillAhead(trip.remainingWaypoints.map { it.coordinate.lat to it.coordinate.lng }, dest.lat to dest.lng)
+                            // The new stop where it adds the least driving among any stops still
+                            // ahead; the destination stays last.
+                            val here = trip.userLocation.coordinates.let { it.lat to it.lng }
+                            val ahead = StopOrder.stillAhead(trip.remainingWaypoints.map { it.coordinate.lat to it.coordinate.lng })
+                            val via = StopOrder.insert(here, ahead, dest.lat to dest.lng, stop.lat to stop.lng)
                             val found = navigator.route(dest.lat, dest.lng, currentOptions(), via)
+                            // Ended, or backed out, while it was being looked up: leave it.
+                            if (!driving || !addingStop) return@launch
                             navigator.start(found, currentOptions(), practice.value)
                             addingStop = false
                             card = null
@@ -402,6 +410,8 @@ class MainActivity : ComponentActivity() {
                             card = MapCard.Note(problem.message.orEmpty())
                         }
                     }
+                } else {
+                    card = MapCard.Note("Can't add a stop just now. Try again in a moment.")
                 }
             },
             onOverview = { controller.overview() },

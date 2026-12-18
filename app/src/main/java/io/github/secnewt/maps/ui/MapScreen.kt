@@ -170,19 +170,27 @@ fun MapScreen(
             verticalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp),
         ) {
-            SearchBar(searching, onSearch, onSettings, onBrowseSaved, Modifier)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Finding a stop mid-trip: the next turn stays on screen, above the search.
+                if (addingStop && guidance != null) TurnBanner(guidance, Modifier)
+                SearchBar(searching, onSearch, onSettings, onBrowseSaved, Modifier)
+            }
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
                 horizontalAlignment = Alignment.End,
                 // Full width, so the buttons sit on the right even with no card open.
                 modifier = Modifier.weight(1f, fill = false).fillMaxWidth().padding(top = 12.dp),
             ) {
-                MapButton(Icons.Filled.Add, "Zoom in", onZoomIn)
-                MapButton(NewtIcons.ZoomOut, "Zoom out", onZoomOut)
-                MapButton(NewtIcons.MyLocation, "Where am I", onMyLocation)
-                // Finding a stop: the way back to the trip instead of home (which would end it).
-                if (addingStop) MapPill(NewtIcons.Directions, "Back to trip", "Back to the directions", onBackToTrip)
-                else MapButton(Icons.Filled.Home, "Go home", onHome)
+                // Finding a stop: only the way back to the trip, so the turn, the search and the
+                // card have the room (home would end the trip; pinch zooms).
+                if (addingStop) {
+                    MapPill(NewtIcons.Directions, "Back to trip", "Back to the directions", onBackToTrip)
+                } else {
+                    MapButton(Icons.Filled.Add, "Zoom in", onZoomIn)
+                    MapButton(NewtIcons.ZoomOut, "Zoom out", onZoomOut)
+                    MapButton(NewtIcons.MyLocation, "Where am I", onMyLocation)
+                    MapButton(Icons.Filled.Home, "Go home", onHome)
+                }
                 // A card (a street tapped, a road to avoid) shows over a found route;
                 // closing it brings the route back.
                 if (card == null && preview != null) {

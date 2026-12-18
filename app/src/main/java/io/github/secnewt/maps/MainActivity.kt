@@ -364,8 +364,14 @@ class MainActivity : ComponentActivity() {
                     driving = true
                 }
             },
+            following = controller.following.value,
+            onRecenter = { controller.recenter() },
+            onOverview = { controller.overview() },
             avoid = AvoidActions(
                 roads = roadsVersion.let { avoided.roads.map { r -> RoadChoice(r.name, r.on) } },
+                tolls = avoidTolls,
+                highways = avoidHighways,
+                shortest = shortest,
                 listOpen = roadsListOpen,
                 onList = { roadsListOpen = it },
                 onToggleTolls = {

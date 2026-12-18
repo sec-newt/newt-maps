@@ -43,8 +43,20 @@ are grey outlines. Screen readers say which in words ("Use the right 2 lanes"). 
 comes too soon for a warning, the arrows show near it (at most the last half mile) and nothing
 is said, since it's too late to talk someone over by then.
 
-Routes use toll roads when they're faster, like other map apps. Tap **No tolls** on the
-route card to keep away from them; the phone remembers that choice for later trips. It
+**A place's card** has one big **Directions** button, then **Save** (or ✏ rename and 🗑
+remove once it's saved) and **⋮**, which holds Set as home, Share, Copy coordinates and
+Open in another map app. The 🏠 button on the map finds a route home in one tap.
+
+**The route card** shows the time, distance and a big **Start**. Under it, **Route options**
+says what's on ("No tolls · avoiding 1 road") and opens the switches: No tolls, No highways,
+Shortest, and the roads you've marked to avoid.
+
+**While driving**, drag the map to look around and a **Re-center** button appears; tap it to
+follow your arrow again. When the map is following you, the same button says **Overview** and
+shows the whole route.
+
+Routes use toll roads when they're faster, like other map apps. Tap **Route options** on the
+route card, then **No tolls**, to keep away from them; the phone remembers that choice for later trips. It
 still uses a short toll stretch when there's no sensible way around one.
 
 **One-time setup:** Android won't let a third-party app take google.com or apple.com links

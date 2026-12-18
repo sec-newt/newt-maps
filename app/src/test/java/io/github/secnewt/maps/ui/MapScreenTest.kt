@@ -67,12 +67,15 @@ class MapScreenTest {
         onHome: () -> Unit = {},
         avoid: AvoidActions = AvoidActions(),
         onAvoidRoad: (MapCard.AvoidRoad) -> Unit = {},
+        following: Boolean = true,
+        onRecenter: () -> Unit = {},
+        onOverview: () -> Unit = {},
     ) = MapScreen(
         map = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) },
         card = card, searching = false, onSearch = {}, onZoomIn = onZoomIn, onZoomOut = {}, onMyLocation = {},
         onSettings = {}, onCloseCard = onClose, preview = preview, guidance = guidance, onStart = onStart, onDirections = onDirections, onPick = onPick,
         placeSaved = placeSaved, placeIsHome = placeIsHome, onSave = onSave, onRemove = onRemove, onSetHome = onSetHome, onHome = onHome,
-        avoid = avoid, onAvoidRoad = onAvoidRoad,
+        avoid = avoid, onAvoidRoad = onAvoidRoad, following = following, onRecenter = onRecenter, onOverview = onOverview,
     )
 
     private val preview = RoutePreview("The Catch, 5949 Broadway Blvd", "12 min", "4.3 mi", "3:45 PM", avoidTolls = true, practice = false)
@@ -163,6 +166,7 @@ class MapScreenTest {
     fun setAsHome() {
         var set = false
         composeRule.setContent { NewtTheme(darkTheme = true) { Screen(place, onSetHome = { set = true }) } }
+        composeRule.onNodeWithContentDescription("More for ${place.name}").performClick()
         composeRule.onNodeWithText("Set as home").performClick()
         assertEquals(true, set)
     }
@@ -170,6 +174,8 @@ class MapScreenTest {
     @Test
     fun homeHasNoSetAsHomeButton() {
         composeRule.setContent { NewtTheme(darkTheme = true) { Screen(place, placeIsHome = true) } }
+        composeRule.onNodeWithContentDescription("More for ${place.name}").performClick()
+        composeRule.onNodeWithText("Share").assertExists()
         composeRule.onAllNodesWithText("Set as home").assertCountEquals(0)
     }
 
@@ -181,7 +187,8 @@ class MapScreenTest {
                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(androidx.compose.ui.platform.LocalDensity.current.density, fontScale = 2f),
             ) { NewtTheme(darkTheme = true) { MapScreen(map = {}, card = place, searching = false, onSearch = {}, onZoomIn = {}, onZoomOut = {}, onMyLocation = {}, onSettings = {}, onCloseCard = {}, placeSaved = true, onOpenElsewhere = { opened = true }) } }
         }
-        composeRule.onNodeWithContentDescription("Open in another map app").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription("More for ${place.name}").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Open in another map app").performClick()
         assertEquals(true, opened)
     }
 
@@ -234,7 +241,7 @@ class MapScreenTest {
     @Test
     fun highwaysSwitchAsksForANewRoute() {
         var toggled = false
-        composeRule.setContent { NewtTheme(darkTheme = true) { Screen(null, preview = preview, avoid = AvoidActions(onToggleHighways = { toggled = true })) } }
+        composeRule.setContent { NewtTheme(darkTheme = true) { Screen(null, preview = preview, avoid = AvoidActions(listOpen = true, onToggleHighways = { toggled = true })) } }
         composeRule.onNodeWithText("No highways").performClick()
         assertTrue(toggled)
     }
@@ -242,7 +249,7 @@ class MapScreenTest {
     @Test
     fun shortestSwitchAsksForANewRoute() {
         var toggled = false
-        composeRule.setContent { NewtTheme(darkTheme = true) { Screen(null, preview = preview, avoid = AvoidActions(onToggleShortest = { toggled = true })) } }
+        composeRule.setContent { NewtTheme(darkTheme = true) { Screen(null, preview = preview, avoid = AvoidActions(listOpen = true, onToggleShortest = { toggled = true })) } }
         composeRule.onNodeWithText("Shortest").performClick()
         assertTrue(toggled)
     }
@@ -256,7 +263,7 @@ class MapScreenTest {
             val avoid = AvoidActions(roads = roads, listOpen = open, onList = { open = it }, onSetRoad = { name, on -> set = name to on })
             NewtTheme(darkTheme = true) { Screen(null, preview = preview, avoid = avoid) }
         }
-        composeRule.onNodeWithText("Avoiding 1").performClick()
+        composeRule.onNodeWithContentDescription("Route options: No tolls · avoiding 1 road").performClick()
         composeRule.onNodeWithText("I 30").performClick()
         assertEquals("I 30" to true, set)
         composeRule.onNodeWithText("Roads to avoid").assertExists()
@@ -338,9 +345,45 @@ class MapScreenTest {
     fun placeCardButtonsHaveWords() {
         var routed: MapCard.Place? = null
         composeRule.setContent { NewtTheme(darkTheme = true) { Screen(place, onDirections = { routed = it }) } }
-        listOf("Share", "Copy", "Open in").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
+        composeRule.onNodeWithText("Save").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("More for ${place.name}").performClick()
+        listOf("Set as home", "Share", "Copy coordinates", "Open in another map app").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
         composeRule.onNodeWithText("Directions").performClick()
         assertEquals(place, routed)
+    }
+
+    @Test fun drivingRecenterDark() = composeRule.newtScreenshot("driving-recenter-dark", dark = true) { Screen(null, guidance = guidance, following = false) }
+    @Test fun drivingRecenterLargeText() = composeRule.newtScreenshot("driving-recenter-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = guidance, following = false) }
+    @Test
+    fun routeOptionsListsEveryChoice() {
+        composeRule.setContent { NewtTheme(darkTheme = true) { Screen(null, preview = preview, avoid = AvoidActions(roads = roads, tolls = true, listOpen = true)) } }
+        listOf("No tolls", "No highways", "Shortest", "Roads to avoid", "I 30").forEach { composeRule.onNodeWithText(it).assertExists() }
+    }
+
+    @Test
+    fun drivingSwapsOverviewAndRecenter() {
+        var overview = false
+        var recenter = false
+        composeRule.setContent {
+            var following by remember { mutableStateOf(true) }
+            NewtTheme(darkTheme = true) {
+                Screen(null, guidance = guidance, following = following, onOverview = { overview = true; following = false }, onRecenter = { recenter = true; following = true })
+            }
+        }
+        composeRule.onNodeWithText("Overview").performClick()
+        assertTrue(overview)
+        composeRule.onNodeWithText("Overview").assertDoesNotExist()
+        composeRule.onNodeWithText("Re-center").performClick()
+        assertTrue(recenter)
+        composeRule.onNodeWithText("Overview").assertIsDisplayed()
+    }
+
+    @Test
+    fun routeOptionsSummarySaysWhatIsOn() {
+        assertEquals("Fastest route", routeOptionsSummary(preview.copy(avoidTolls = false, avoidHighways = false, shortest = false), 0))
+        assertEquals("No tolls · avoiding 2 roads", routeOptionsSummary(preview.copy(avoidTolls = true, avoidHighways = false, shortest = false), 2))
+        assertEquals("Shortest · No highways", routeOptionsSummary(preview.copy(avoidTolls = false, avoidHighways = true, shortest = true), 0))
+        assertEquals("Avoiding 1 road", routeOptionsSummary(preview.copy(avoidTolls = false), 1))
     }
 
     @Test

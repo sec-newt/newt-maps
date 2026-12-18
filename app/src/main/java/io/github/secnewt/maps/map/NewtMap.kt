@@ -324,7 +324,7 @@ fun NewtMap(
                 controller.style = style
                 controller.showSaved(controller.saved)
                 controller.place?.let { style.getSourceAs<GeoJsonSource>(MapStyle.PLACE_SOURCE)?.setGeoJson(it) }
-                // The route too: the look changes at sunset, often mid-drive.
+                // The route too: sunset, dark mode or a text size change can come mid-drive.
                 controller.redrawRoute()
             }
         }

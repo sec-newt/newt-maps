@@ -24,13 +24,22 @@ object SpeedLimit {
         val speed = max.optDouble("speed", Double.NaN).takeIf { it.isFinite() && it > 0 } ?: return null
         return when (max.optString("unit", "km/h")) {
             "mph" -> speed.roundToInt()
-            else -> (speed * MPH_PER_KMH / 5).roundToInt() * 5 // km/h signs, shown in mph to the nearest 5
+            else -> {
+                // Stored in km/h: back to mph. US limits are whole 5s, so snap when that's close.
+                val mph = speed * MPH_PER_KMH
+                val five = (mph / 5).roundToInt() * 5
+                if (kotlin.math.abs(mph - five) <= 1.5) five else mph.roundToInt()
+            }
         }
     }
 
     /** My speed in whole mph, from the GPS reading in meters per second. */
     fun mphFromMetersPerSecond(ms: Double?): Int? = ms?.takeIf { it.isFinite() && it >= 0 }?.let { (it * MPH_PER_MS).roundToInt() }
 
-    /** Over the limit by enough to point out (5 mph). */
-    fun isOver(speed: Int?, limit: Int?): Boolean = speed != null && limit != null && speed >= limit + 5
+    /**
+     * Over the limit by enough to point out (5 mph). Once over, it stays over until 3 over
+     * ([wasOver]), so hovering right at 5 over doesn't make it blink.
+     */
+    fun isOver(speed: Int?, limit: Int?, wasOver: Boolean = false): Boolean =
+        speed != null && limit != null && speed >= limit + if (wasOver) 3 else 5
 }

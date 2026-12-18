@@ -118,7 +118,7 @@ fun HomeScreen(
                 NewtSettingsCard("Home", icon = Icons.Filled.Home) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            home ?: "Not set. Search for your address, then tap Set as home on its card.",
+                            home ?: "Not set. Search for your address, then tap ⋮ and Set as home on its card.",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )

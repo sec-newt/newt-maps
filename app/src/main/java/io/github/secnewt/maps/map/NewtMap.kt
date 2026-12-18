@@ -124,6 +124,14 @@ class MapController {
         location.isLocationComponentEnabled = true
         location.renderMode = org.maplibre.android.location.modes.RenderMode.GPS
         location.setCameraMode(CameraMode.TRACKING_GPS, 600L, 17.0, null, null, null)
+        following.value = true
+        if (trackingListener == null) {
+            // Dragging the map stops it following; this is how the screen finds out.
+            trackingListener = object : org.maplibre.android.location.OnCameraTrackingChangedListener {
+                override fun onCameraTrackingDismissed() { following.value = false }
+                override fun onCameraTrackingChanged(currentMode: Int) { following.value = currentMode != CameraMode.NONE }
+            }.also(location::addOnCameraTrackingChangedListener)
+        }
     }
 
     /**
@@ -161,6 +169,8 @@ class MapController {
     fun stopDriving(context: Context) {
         val location = map?.locationComponent?.takeIf { it.isLocationComponentActivated } ?: return
         location.setCameraMode(CameraMode.NONE)
+        // Ready for the next trip, which starts out following.
+        following.value = true
         location.renderMode = org.maplibre.android.location.modes.RenderMode.NORMAL
         location.locationEngine = org.maplibre.android.location.engine.LocationEngineDefault.getDefaultLocationEngine(context)
         map?.animateCamera(CameraUpdateFactory.bearingTo(0.0), 400)

@@ -320,7 +320,7 @@ class MainActivity : ComponentActivity() {
             onHome = {
                 val home = saved.home
                 if (home == null) {
-                    card = MapCard.Note("No home set yet. Search for your address, then tap Set as home on its card.")
+                    card = MapCard.Note("No home set yet. Search for your address, then tap ⋮ and Set as home on its card.")
                 } else {
                     val place = MapCard.Place("Home", home.lat, home.lng, listOfNotNull(home.name.takeIf { it != "Home" }, home.address).joinToString(", ").ifEmpty { null })
                     card = place
@@ -403,7 +403,7 @@ class MainActivity : ComponentActivity() {
                         // A route is waiting or being found: find it again around the new spot.
                         reroute()
                     } else {
-                        card = MapCard.Note("Avoiding ${ask.road.name} at that spot. Turn it off for a trip under Avoid roads on the route card.")
+                        card = MapCard.Note("Avoiding ${ask.road.name} at that spot. Turn it off for a trip under Route options on the route card.")
                     }
                 }
             },

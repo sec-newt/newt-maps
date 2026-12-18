@@ -298,7 +298,17 @@ private fun CardView(
                         }
                         is MapCard.Place -> {
                             Text(card.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                            if (!card.address.isNullOrEmpty()) Text(card.address, style = MaterialTheme.typography.titleMedium)
+                            if (!card.address.isNullOrEmpty()) {
+                                Text(card.address, style = MaterialTheme.typography.titleMedium)
+                            } else {
+                                // No address (a dropped pin): the coordinates say where it is.
+                                Text(
+                                    "%.5f, %.5f".format(card.lat, card.lng),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontFamily = NewtFonts.Mono,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             if (saved.isHome || saved.saved) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(if (saved.isHome) Icons.Filled.Home else Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)

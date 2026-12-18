@@ -46,7 +46,9 @@ is said, since it's too late to talk someone over by then.
 **A place's card** has one big **Directions** button, then **Save** (or ✏ rename and 🗑
 remove once it's saved) and **⋮**, which holds Set as home, Share, Copy coordinates and
 Open in another map app. A place with no address shows its coordinates instead. The 🏠
-button on the map finds a route home in one tap.
+button on the map finds a route home in one tap. Once a home is set, long-press the Newt Maps
+icon on the home screen and tap **Drive home** to open straight to the route home (drag it out
+to keep it on the home screen as its own icon).
 
 **The route card** shows the time, distance and a big **Start**. Under it, **Route options**
 says what's on ("No tolls · avoiding 1 road") and opens the switches: No tolls, No highways,

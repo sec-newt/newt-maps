@@ -100,6 +100,7 @@ class MapController {
     }
 
     fun clearRoute() {
+        routePoints = emptyList()
         style?.getSourceAs<GeoJsonSource>(MapStyle.ROUTE_SOURCE)?.setGeoJson(org.maplibre.geojson.FeatureCollection.fromFeatures(emptyList()))
     }
 
@@ -174,6 +175,17 @@ class MapController {
         location.renderMode = org.maplibre.android.location.modes.RenderMode.NORMAL
         location.locationEngine = org.maplibre.android.location.engine.LocationEngineDefault.getDefaultLocationEngine(context)
         map?.animateCamera(CameraUpdateFactory.bearingTo(0.0), 400)
+    }
+
+    /** Put the route back after the map's look changes; the new look starts empty. */
+    internal fun redrawRoute() {
+        if (routePoints.size >= 2) drawRoute(routePoints)
+    }
+
+    /** The arrow in the new theme's color, after the theme flips (at sunset, say). */
+    fun recolorPuck(context: Context, color: Int) {
+        val location = map?.locationComponent ?: return
+        if (location.isLocationComponentActivated) location.applyStyle(puck(context, color))
     }
 
     private fun puck(context: Context, color: Int) = LocationComponentOptions.builder(context)
@@ -312,6 +324,8 @@ fun NewtMap(
                 controller.style = style
                 controller.showSaved(controller.saved)
                 controller.place?.let { style.getSourceAs<GeoJsonSource>(MapStyle.PLACE_SOURCE)?.setGeoJson(it) }
+                // The route too: the look changes at sunset, often mid-drive.
+                controller.redrawRoute()
             }
         }
     }

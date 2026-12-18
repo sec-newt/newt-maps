@@ -98,7 +98,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val systemDark = isSystemInDarkTheme()
             // Checked every minute, where the map is (or I am). Worked out on the phone.
-            val night by produceState(false, nightMap.value) {
+            // The first guess uses where the map opens, so a night start isn't light first.
+            val firstGuess = remember { nightMap.value && startPosition().target?.let { SunTimes.isNight(it.latitude, it.longitude) } == true }
+            val night by produceState(firstGuess, nightMap.value) {
                 while (true) {
                     value = nightMap.value && controller.near()?.let { (lat, lng) -> SunTimes.isNight(lat, lng) } == true
                     // Soon again while the map is still loading, so the first look is right.
@@ -175,6 +177,7 @@ class MainActivity : ComponentActivity() {
         }
         var searching by remember { mutableStateOf(false) }
         val puck = MaterialTheme.colorScheme.primary.toArgb()
+        LaunchedEffect(puck) { controller.recolorPuck(this@MainActivity, puck) }
         val follow = { if (!controller.followMe(this, puck)) card = MapCard.Note("The map is still loading. Try again in a moment.") }
         // What to do once location is allowed: "where am I", or finding a route.
         var afterPermission by remember { mutableStateOf<(() -> Unit)?>(null) }

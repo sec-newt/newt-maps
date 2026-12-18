@@ -70,12 +70,13 @@ class MapScreenTest {
         following: Boolean = true,
         onRecenter: () -> Unit = {},
         onOverview: () -> Unit = {},
+        onClearRecent: () -> Unit = {},
     ) = MapScreen(
         map = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) },
         card = card, searching = false, onSearch = {}, onZoomIn = onZoomIn, onZoomOut = {}, onMyLocation = {},
         onSettings = {}, onCloseCard = onClose, preview = preview, guidance = guidance, onStart = onStart, onDirections = onDirections, onPick = onPick,
         placeSaved = placeSaved, placeIsHome = placeIsHome, onSave = onSave, onRemove = onRemove, onSetHome = onSetHome, onHome = onHome,
-        avoid = avoid, onAvoidRoad = onAvoidRoad, following = following, onRecenter = onRecenter, onOverview = onOverview,
+        avoid = avoid, onAvoidRoad = onAvoidRoad, following = following, onRecenter = onRecenter, onOverview = onOverview, onClearRecent = onClearRecent,
     )
 
     private val preview = RoutePreview("The Catch, 5949 Broadway Blvd", "12 min", "4.3 mi", "3:45 PM", avoidTolls = true, practice = false)
@@ -119,6 +120,21 @@ class MapScreenTest {
     @Test fun savedPlaceLargeText() = composeRule.newtScreenshot("map-place-saved-200pct", dark = true, fontScale = 2f) { Screen(place, placeSaved = true) }
     @Test fun savedInResultsDark() = composeRule.newtScreenshot("search-results-saved-dark", dark = true) {
         Screen(MapCard.Results("", listOf(SearchHit("Home", "1234 Main St", 32.91, -96.64, 0.0, saved = true), SearchHit("Mom's", "", 32.8, -96.7, 9.1, saved = true)), title = "Saved places"))
+    }
+
+    private val withRecent = MapCard.Results(
+        "", listOf(SearchHit("Home", "1234 Main St", 32.91, -96.64, 0.0, saved = true)), title = "Saved places",
+        recent = listOf(SearchHit("Taco place", "100 Elm St", 32.90, -96.60, 2.4), SearchHit("Example Hardware", "", 32.95, -96.65, 3.1)),
+    )
+    @Test fun recentDark() = composeRule.newtScreenshot("search-recent-dark", dark = true) { Screen(withRecent) }
+    @Test fun recentLargeText() = composeRule.newtScreenshot("search-recent-200pct", dark = true, fontScale = 2f) { Screen(withRecent) }
+
+    @Test fun recentCanBeClearedFromItsMenu() {
+        var cleared = false
+        composeRule.setContent { NewtTheme(darkTheme = true) { Screen(withRecent, onClearRecent = { cleared = true }) } }
+        composeRule.onNodeWithContentDescription("More for recent places").performClick()
+        composeRule.onNodeWithText("Clear recent places").performClick()
+        assertTrue(cleared)
     }
 
     /** Moves time on and lets the dialog window attach, without waiting for the cursor to stop blinking. */

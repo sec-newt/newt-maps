@@ -43,6 +43,7 @@ import io.github.secnewt.maps.map.MapController
 import io.github.secnewt.maps.map.NewtMap
 import io.github.secnewt.maps.nav.AvoidedRoads
 import io.github.secnewt.maps.saved.HomeShortcut
+import io.github.secnewt.maps.saved.RecentPlaces
 import io.github.secnewt.maps.nav.NavGuidance
 import io.github.secnewt.maps.nav.RouteOptions
 import io.github.secnewt.maps.nav.Navigator
@@ -70,6 +71,7 @@ class MainActivity : ComponentActivity() {
     // A place handed over by a maps link (PickActivity): show it, or find a route to it.
     private val incoming = mutableStateOf<Incoming?>(null)
     private val saved by lazy { SavedPlaces(File(filesDir, "saved.json")) }
+    private val recent by lazy { RecentPlaces(File(filesDir, "recent.json")) }
     // Bumped on every change to saved places, so the screen redraws.
     private val savedVersion = mutableStateOf(0)
     private val navigator by lazy { Navigator(this) }
@@ -117,13 +119,16 @@ class MainActivity : ComponentActivity() {
         var card by remember { mutableStateOf<MapCard?>(null) }
         // The last search's list, so closing a place picked from it goes back to the list.
         var results by remember { mutableStateOf<MapCard.Results?>(null) }
+        val scope = rememberCoroutineScope()
         val showResults = { list: MapCard.Results ->
             card = list
-            controller.showMany(list.hits.map { it.lat to it.lng })
+            controller.showMany((list.hits + list.recent).map { it.lat to it.lng })
         }
         val closeCard = {
             val list = results
-            if (card is MapCard.Place && list != null) {
+            // Back to a search's list. Not to the saved-and-recent list: picking from it
+            // changes it, so it would be out of date; tapping the box again shows it fresh.
+            if (card is MapCard.Place && list != null && list.query.isNotEmpty()) {
                 showResults(list)
             } else {
                 results = null
@@ -140,11 +145,13 @@ class MainActivity : ComponentActivity() {
                 .sortedBy { it.miles }
         }
         val pick = { hit: SearchHit ->
+            // Remembered for the empty search box. Saved places already show there.
+            // Written off the main thread; it's a file.
+            if (!hit.saved) SavedPlace(hit.name, hit.lat, hit.lng, hit.address.ifEmpty { null }).let { p -> scope.launch(Dispatchers.IO) { recent.add(p) } }
             card = MapCard.Place(hit.name, hit.lat, hit.lng, hit.address.ifEmpty { null })
             controller.show(hit.lat, hit.lng)
         }
         var searching by remember { mutableStateOf(false) }
-        val scope = rememberCoroutineScope()
         val dark = isSystemInDarkTheme()
         val puck = MaterialTheme.colorScheme.primary.toArgb()
         val follow = { if (!controller.followMe(this, puck)) card = MapCard.Note("The map is still loading. Try again in a moment.") }
@@ -355,10 +362,21 @@ class MainActivity : ComponentActivity() {
             onHome = goHome,
             onBrowseSaved = {
                 val all = saved.all()
-                if (all.isNotEmpty() && card !is MapCard.Results) {
-                    val list = MapCard.Results("", savedHits(all, controller.near()), title = "Saved places")
+                val near = controller.near()
+                // Recent places, minus any that are saved now (those show above already).
+                val lately = recent.places.filter { saved.at(it.lat, it.lng) == null && !saved.isHome(it.lat, it.lng) }
+                    .map { SearchHit(it.name, it.address.orEmpty(), it.lat, it.lng, near?.let { n -> PhotonSearch.miles(n.first, n.second, it.lat, it.lng) }) }
+                if ((all.isNotEmpty() || lately.isNotEmpty()) && card !is MapCard.Results) {
+                    val list = MapCard.Results("", savedHits(all, near), title = if (all.isNotEmpty()) "Saved places" else "Your places", recent = lately)
                     results = list
                     showResults(list)
+                }
+            },
+            onClearRecent = {
+                scope.launch(Dispatchers.IO) { recent.clear() }
+                // The list changes; the map stays where it is.
+                (card as? MapCard.Results)?.let { list ->
+                    if (list.hits.isEmpty()) closeCard() else list.copy(recent = emptyList()).let { results = it; card = it }
                 }
             },
             onZoomIn = { controller.zoomBy(1.0) },

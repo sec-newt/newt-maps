@@ -75,7 +75,14 @@ sealed interface MapCard {
     data class Place(val name: String, val lat: Double, val lng: Double, val address: String? = null) : MapCard
 
     /** Everything a search found, nearest first-ish; tap one to see it. */
-    data class Results(val query: String, val hits: List<SearchHit>, val shortenedTo: String? = null, val title: String? = null) : MapCard
+    data class Results(
+        val query: String,
+        val hits: List<SearchHit>,
+        val shortenedTo: String? = null,
+        val title: String? = null,
+        /** Places picked from earlier searches, shown under [hits] when the empty search box is tapped. */
+        val recent: List<SearchHit> = emptyList(),
+    ) : MapCard
 
     /**
      * Something went wrong or needs saying ("Couldn't find that"). [roadsButton]: the
@@ -121,6 +128,7 @@ fun MapScreen(
     onHome: () -> Unit = {},
     /** The empty search box was tapped: a chance to show saved places. */
     onBrowseSaved: () -> Unit = {},
+    onClearRecent: () -> Unit = {},
     /** A found route waiting for Start; replaces the card. */
     preview: RoutePreview? = null,
     onStart: () -> Unit = {},
@@ -181,7 +189,7 @@ fun MapScreen(
                     PreviewCard(preview, onStart, avoid, onClosePreview, Modifier.weight(1f, fill = false))
                 } else if (card != null) {
                     CardView(
-                        card, onCloseCard, onShare, onCopy, onOpenElsewhere, onDirections, onPick, onAvoidRoad, { avoid.onList(true) }, avoid.onToggleShortest,
+                        card, onCloseCard, onShare, onCopy, onOpenElsewhere, onDirections, onPick, onClearRecent, onAvoidRoad, { avoid.onList(true) }, avoid.onToggleShortest,
                         SavedActions(placeSaved, placeIsHome, onSave, onRename, onRemove, onSetHome),
                         Modifier.weight(1f, fill = false),
                     )
@@ -270,6 +278,7 @@ private fun CardView(
     onOpenElsewhere: (MapCard.Place) -> Unit,
     onDirections: (MapCard.Place) -> Unit,
     onPick: (SearchHit) -> Unit,
+    onClearRecent: () -> Unit,
     onAvoidRoad: (MapCard.AvoidRoad) -> Unit,
     onRoadsList: () -> Unit,
     onFastest: () -> Unit,
@@ -339,6 +348,13 @@ private fun CardView(
                     modifier = Modifier.weight(1f, fill = false).heightIn(max = maxHeight).verticalScroll(rememberScrollState()),
                 ) {
                     card.hits.forEach { hit -> ResultRow(hit, onPick) }
+                    if (card.recent.isNotEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                            Text("Recent", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
+                            MoreMenu("More for recent places", listOf("Clear recent places" to onClearRecent))
+                        }
+                        card.recent.forEach { hit -> ResultRow(hit, onPick) }
+                    }
                 }
             }
             if (card is MapCard.Note && card.fastestButton) {

@@ -51,10 +51,11 @@
 
         <!-- Turning the phone keeps the same screen instead of starting it over, so the
              route, the place card and a trip in progress (voice, location) carry on.
-             Compose redraws for the new shape on its own. -->
+             Compose redraws for the new shape on its own. Dark mode switching at sunset
+             and a font size change are handled the same way, so a trip isn't cut off. -->
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|fontScale|density"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

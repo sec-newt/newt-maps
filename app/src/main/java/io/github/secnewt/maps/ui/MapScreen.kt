@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -149,23 +151,50 @@ fun MapScreen(
         map()
         if (avoid.listOpen && guidance == null) AvoidRoadsDialog(avoid)
         if (guidance != null) {
-            TurnBanner(guidance, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp))
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp),
-            ) {
-                // The speed on the left, where a car's own gauge is; one button that swaps on the
-                // right: the whole route while following, back to me once not.
-                SideBySideOrStacked(Modifier.fillMaxWidth()) {
-                    SpeedGauge(guidance.speed, guidance.speedLimit)
-                    if (following) {
-                        MapPill(NewtIcons.Directions, "Overview", "Show the whole route", onOverview)
-                    } else {
-                        MapPill(NewtIcons.MyLocation, "Re-center", "Follow me again", onRecenter)
+            val swap = @Composable {
+                if (following) {
+                    MapPill(NewtIcons.Directions, "Overview", "Show the whole route", onOverview)
+                } else {
+                    MapPill(NewtIcons.MyLocation, "Re-center", "Follow me again", onRecenter)
+                }
+            }
+            val controls = @Composable { modifier: Modifier ->
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier) {
+                    // The speed on the left, where a car's own gauge is; one button that swaps on the
+                    // right: the whole route while following, back to me once not.
+                    SideBySideOrStacked(Modifier.fillMaxWidth()) {
+                        SpeedGauge(guidance.speed, guidance.speedLimit)
+                        swap()
+                    }
+                    TripBar(guidance, onMute, onStop)
+                }
+            }
+            val config = LocalConfiguration.current
+            if (config.screenWidthDp > config.screenHeightDp) {
+                // Sideways there's no room to stack: the turn on the left, the rest on the right,
+                // so nothing covers the street name.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp),
+                ) {
+                    // Left: the turn, with the speed under it. Right: the swap button and the trip bar.
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        TurnBanner(guidance, Modifier)
+                        Spacer(Modifier.weight(1f))
+                        SpeedGauge(guidance.speed, guidance.speedLimit)
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    ) {
+                        swap()
+                        TripBar(guidance, onMute, onStop)
                     }
                 }
-                TripBar(guidance, onMute, onStop)
+            } else {
+                TurnBanner(guidance, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp))
+                controls(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp))
             }
             return@Box
         }

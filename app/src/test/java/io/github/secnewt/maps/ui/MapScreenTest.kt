@@ -249,6 +249,16 @@ class MapScreenTest {
 
     @Test fun drivingSpeed130Percent() = composeRule.newtScreenshot("driving-speed-130pct", dark = true, fontScale = 1.3f) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40), following = false) }
 
+    /** Phone (Pixel 7 size) sideways at 200%: the speed, Re-center, Voice and End all still on screen. */
+    @Test @org.robolectric.annotation.Config(qualifiers = "w915dp-h412dp-land")
+    fun drivingSpeedSidewaysLargeText() {
+        composeRule.newtScreenshot("driving-speed-sideways-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40), following = false) }
+        composeRule.onNodeWithContentDescription("Going 47 miles an hour, speed limit 40, over the limit").assertIsDisplayed()
+        composeRule.onNodeWithText("Re-center").assertIsDisplayed()
+        composeRule.onNodeWithText("Voice on").assertIsDisplayed()
+        composeRule.onNodeWithText("End").assertIsDisplayed()
+    }
+
     @Test fun speedReadsOutAsOneSentence() {
         composeRule.setContent { NewtTheme(darkTheme = true) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40)) } }
         composeRule.onNodeWithContentDescription("Going 47 miles an hour, speed limit 40, over the limit").assertExists()

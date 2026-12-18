@@ -60,6 +60,8 @@ fun HomeScreen(
     onBack: (() -> Unit)? = null,
     practice: Boolean = false,
     onPractice: (Boolean) -> Unit = {},
+    nightMap: Boolean = true,
+    onNightMap: (Boolean) -> Unit = {},
     mapApp: String? = null,
     /** My home's name and address, or null when it isn't set. */
     home: String? = null,
@@ -127,6 +129,7 @@ fun HomeScreen(
                 }
                 NewtSettingsCard("Driving", icon = Icons.Filled.Settings) {
                     NewtSwitchRow("Practice drives", practice, onPractice, hint = "Drives the route by itself, so you can try it")
+                    NewtSwitchRow("Dark after sunset", nightMap, onNightMap, hint = "The map goes dark at night, even with the phone set to light")
                     NewtInfo(
                         "Routes come from your own server on persephone, over Tailscale. The map comes from OpenFreeMap, " +
                             "using OpenStreetMap data; it sees which area you look at, not who you are. Search uses " +

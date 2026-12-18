@@ -70,12 +70,16 @@ class MapScreenTest {
         following: Boolean = true,
         onRecenter: () -> Unit = {},
         onOverview: () -> Unit = {},
+        onAddStop: () -> Unit = {},
+        addingStop: Boolean = false,
+        onStopHere: (MapCard.Place) -> Unit = {},
     ) = MapScreen(
         map = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) },
         card = card, searching = false, onSearch = {}, onZoomIn = onZoomIn, onZoomOut = {}, onMyLocation = {},
         onSettings = {}, onCloseCard = onClose, preview = preview, guidance = guidance, onStart = onStart, onDirections = onDirections, onPick = onPick,
         placeSaved = placeSaved, placeIsHome = placeIsHome, onSave = onSave, onRemove = onRemove, onSetHome = onSetHome, onHome = onHome,
         avoid = avoid, onAvoidRoad = onAvoidRoad, following = following, onRecenter = onRecenter, onOverview = onOverview,
+        onAddStop = onAddStop, addingStop = addingStop, onStopHere = onStopHere,
     )
 
     private val preview = RoutePreview("The Catch, 5949 Broadway Blvd", "12 min", "4.3 mi", "3:45 PM", avoidTolls = true, practice = false)
@@ -226,6 +230,30 @@ class MapScreenTest {
     @Test fun drivingExitDark() = composeRule.newtScreenshot("driving-exit-dark", dark = true) { Screen(null, guidance = exitGuidance) }
     @Test fun drivingExitLight() = composeRule.newtScreenshot("driving-exit-light", dark = false) { Screen(null, guidance = exitGuidance) }
     @Test fun drivingExitLargeText() = composeRule.newtScreenshot("driving-exit-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = exitGuidance) }
+    @Test fun addingStopDark() = composeRule.newtScreenshot("driving-add-stop-dark", dark = true) {
+        Screen(place.copy(name = "Example Gas", address = "200 Elm St"), guidance = guidance, addingStop = true)
+    }
+    @Test fun addingStopLargeText() = composeRule.newtScreenshot("driving-add-stop-200pct", dark = true, fontScale = 2f) {
+        Screen(place.copy(name = "Example Gas", address = "200 Elm St"), guidance = guidance, addingStop = true)
+    }
+
+    @Test fun plusOnTheTripBarFindsAStopAndTheCardAddsIt() {
+        var asked = false
+        var added: MapCard.Place? = null
+        var adding by mutableStateOf(false)
+        composeRule.setContent {
+            NewtTheme(darkTheme = true) {
+                Screen(if (adding) place else null, guidance = guidance, addingStop = adding, onAddStop = { asked = true; adding = true }, onStopHere = { added = it })
+            }
+        }
+        composeRule.onNodeWithContentDescription("Add a stop").performClick()
+        assertTrue(asked)
+        // The trip's own buttons step aside, and the place's big button adds it as a stop.
+        composeRule.onNodeWithText("Directions").assertDoesNotExist()
+        composeRule.onNodeWithText("Add stop").performClick()
+        assertEquals(place, added)
+    }
+
     @Test fun drivingLargeText() = composeRule.newtScreenshot("driving-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = guidance.copy(rerouting = true)) }
 
     private val roads = listOf(RoadChoice("I 635 · Lyndon B. Johnson Freeway", on = true), RoadChoice("I 30", on = false))

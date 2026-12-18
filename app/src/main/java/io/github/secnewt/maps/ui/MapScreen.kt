@@ -147,11 +147,30 @@ fun MapScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp),
             ) {
-                // One button that swaps: the whole route while following, back to me once not.
-                if (following) {
-                    MapPill(NewtIcons.Directions, "Overview", "Show the whole route", onOverview)
+                // The speed on the left, where a car's own gauge is; one button that swaps on the
+                // right: the whole route while following, back to me once not.
+                // Side by side; stacked with big text, where both won't fit on one line.
+                val pill = @Composable {
+                    if (following) {
+                        MapPill(NewtIcons.Directions, "Overview", "Show the whole route", onOverview)
+                    } else {
+                        MapPill(NewtIcons.MyLocation, "Re-center", "Follow me again", onRecenter)
+                    }
+                }
+                if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
+                        SpeedGauge(guidance.speed, guidance.speedLimit, Modifier.fillMaxWidth())
+                        pill()
+                    }
                 } else {
-                    MapPill(NewtIcons.MyLocation, "Re-center", "Follow me again", onRecenter)
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        SpeedGauge(guidance.speed, guidance.speedLimit, Modifier.weight(1f))
+                        pill()
+                    }
                 }
                 TripBar(guidance, onMute, onStop)
             }

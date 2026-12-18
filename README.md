@@ -52,6 +52,11 @@ button on the map finds a route home in one tap.
 says what's on ("No tolls · avoiding 1 road") and opens the switches: No tolls, No highways,
 Shortest, and the roads you've marked to avoid.
 
+**Speed:** while driving, the bottom left shows how fast you're going and, when the map data
+has it, the speed limit on a white sign. Your speed turns red once you're 5 mph over. The
+limit comes from OpenStreetMap through your own route server, along with the route, so
+nothing else is asked of anyone. Where OpenStreetMap has no limit, the sign stays hidden.
+
 **While driving**, drag the map to look around and a **Re-center** button appears; tap it to
 follow your arrow again. When the map is following you, the same button says **Overview** and
 shows the whole route.

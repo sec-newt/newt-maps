@@ -46,6 +46,8 @@ object NavGuidance {
             muted = muted,
             rerouting = state.isCalculatingNewRoute,
             practice = practice,
+            speedLimit = SpeedLimit.mph(trip.annotationJson),
+            speed = SpeedLimit.mphFromMetersPerSecond(trip.userLocation.speed?.value),
         )
     }
 

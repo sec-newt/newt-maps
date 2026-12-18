@@ -117,6 +117,10 @@ data class Guidance(
     val muted: Boolean,
     val rerouting: Boolean,
     val practice: Boolean,
+    /** The posted limit here, in mph, when the map data has one. */
+    val speedLimit: Int? = null,
+    /** How fast I'm going, in mph, when the GPS says. */
+    val speed: Int? = null,
 )
 
 /** The arrow icon for each kind of turn. */
@@ -469,5 +473,61 @@ private fun NavIconButton(icon: ImageVector, description: String, onClick: () ->
                 else -> MaterialTheme.colorScheme.primary
             },
         )
+    }
+}
+
+/**
+ * My speed and the posted limit, side by side at a glance. The limit looks like the white
+ * road sign; my speed turns red and bold once it's 5 over. Either one hides when unknown.
+ */
+@Composable
+internal fun SpeedGauge(speed: Int?, limit: Int?, modifier: Modifier = Modifier) {
+    if (speed == null && limit == null) {
+        Box(modifier)
+        return
+    }
+    val over = io.github.secnewt.maps.nav.SpeedLimit.isOver(speed, limit)
+    val spoken = listOfNotNull(
+        speed?.let { "Going $it miles an hour" },
+        limit?.let { "speed limit $it" },
+        "over the limit".takeIf { over },
+    ).joinToString(", ")
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Bottom,
+        modifier = modifier.clearAndSetSemantics { contentDescription = spoken },
+    ) {
+        if (limit != null) {
+            // The sign: black on white in both themes, like the real one.
+            val sign = RoundedCornerShape(10.dp)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .heightIn(min = 64.dp)
+                    .clip(sign)
+                    .background(Color.White)
+                    .border(3.dp, Color.Black, sign)
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+            ) {
+                Text("LIMIT", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.Black)
+                Text("$limit", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Color.Black, fontFamily = NewtFonts.Mono)
+            }
+        }
+        if (speed != null) {
+            val shape = RoundedCornerShape(16.dp)
+            val color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .heightIn(min = 64.dp)
+                    .clip(shape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(if (over) androidx.compose.foundation.BorderStroke(3.dp, MaterialTheme.colorScheme.error) else neonOutline(2.dp), shape)
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
+            ) {
+                Text("$speed", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = color, fontFamily = NewtFonts.Mono)
+                Text("mph", style = MaterialTheme.typography.titleMedium, fontWeight = if (over) FontWeight.Bold else FontWeight.Normal, color = color)
+            }
+        }
     }
 }

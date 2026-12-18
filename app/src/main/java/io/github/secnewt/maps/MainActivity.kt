@@ -42,6 +42,7 @@ import io.github.secnewt.maps.search.SearchOutcome
 import io.github.secnewt.maps.map.MapController
 import io.github.secnewt.maps.map.NewtMap
 import io.github.secnewt.maps.nav.AvoidedRoads
+import io.github.secnewt.maps.saved.HomeShortcut
 import io.github.secnewt.maps.nav.NavGuidance
 import io.github.secnewt.maps.nav.RouteOptions
 import io.github.secnewt.maps.nav.Navigator
@@ -75,12 +76,18 @@ class MainActivity : ComponentActivity() {
     private val navPrefs by lazy { getSharedPreferences("navigation", MODE_PRIVATE) }
     private val avoided by lazy { AvoidedRoads(File(filesDir, "avoided-roads.json")) }
     private val practice = mutableStateOf(false)
+    // Set by the Drive home shortcut (long-press the app icon): find the route home.
+    private val driveHome = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         practice.value = navPrefs.getBoolean("practice", false)
-        if (savedInstanceState == null) incoming.value = Incoming.from(intent)
+        if (savedInstanceState == null) {
+            incoming.value = Incoming.from(intent)
+            driveHome.value = intent?.action == HomeShortcut.ACTION
+        }
+        HomeShortcut.sync(this, saved.home != null)
         setContent {
             NewtTheme {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -228,6 +235,24 @@ class MainActivity : ComponentActivity() {
             if (driving) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         }
+        val goHome = {
+            val home = saved.home
+            if (home == null) {
+                card = MapCard.Note("No home set yet. Search for your address, then tap ⋮ and Set as home on its card.")
+            } else {
+                val place = MapCard.Place("Home", home.lat, home.lng, listOfNotNull(home.name.takeIf { it != "Home" }, home.address).joinToString(", ").ifEmpty { null })
+                card = place
+                findRoute(place)
+            }
+        }
+        // The Drive home shortcut. Not mid-trip: the trip keeps the screen.
+        val wantHome = driveHome.value
+        LaunchedEffect(wantHome) {
+            if (!wantHome) return@LaunchedEffect
+            driveHome.value = false
+            HomeShortcut.used(this@MainActivity)
+            if (driving) card = MapCard.Note("Stop driving first to go home.") else goHome()
+        }
         // A place from a maps link. Not while driving: the trip keeps the screen.
         val handed = incoming.value
         LaunchedEffect(handed) {
@@ -317,16 +342,7 @@ class MainActivity : ComponentActivity() {
                 saved.setHome(SavedPlace(place.name, place.lat, place.lng, place.address))
                 savedChanged()
             },
-            onHome = {
-                val home = saved.home
-                if (home == null) {
-                    card = MapCard.Note("No home set yet. Search for your address, then tap ⋮ and Set as home on its card.")
-                } else {
-                    val place = MapCard.Place("Home", home.lat, home.lng, listOfNotNull(home.name.takeIf { it != "Home" }, home.address).joinToString(", ").ifEmpty { null })
-                    card = place
-                    findRoute(place)
-                }
-            },
+            onHome = goHome,
             onBrowseSaved = {
                 val all = saved.all()
                 if (all.isNotEmpty() && card !is MapCard.Results) {
@@ -429,6 +445,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         Incoming.from(intent)?.let { incoming.value = it }
+        if (intent.action == HomeShortcut.ACTION) driveHome.value = true
     }
 
     /** A place sent from a maps link, and whether to go straight to directions. */
@@ -449,7 +466,10 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun savedChanged() { savedVersion.value++ }
+    private fun savedChanged() {
+        savedVersion.value++
+        HomeShortcut.sync(this, saved.home != null)
+    }
 
     // Checked on every return, since the user comes back here from Settings.
     override fun onResume() {

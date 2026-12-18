@@ -500,7 +500,8 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         // The trip belongs to this screen; a new one starts without it, so end it here
         // either way rather than leave a notification nobody can update.
-        endTripNote()
+        // Only the screen running the trip ends it: a second copy of the map closing mustn't.
+        if (tripNote != null) endTripNote()
         if (isFinishing) navigator.shutdown() else navigator.stop()
         super.onDestroy()
     }

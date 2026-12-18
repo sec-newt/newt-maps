@@ -3,8 +3,6 @@ package io.github.secnewt.maps.ui
 import io.github.secnewt.ui.NewtButton
 import io.github.secnewt.ui.NewtPrimaryButton
 import io.github.secnewt.ui.NewtTone
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Check
@@ -50,6 +48,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.secnewt.maps.nav.LaneArrow
@@ -80,6 +79,10 @@ data class RoadChoice(val name: String, val on: Boolean)
  */
 class AvoidActions(
     val roads: List<RoadChoice> = emptyList(),
+    /** The route choices now in force, for the options list. */
+    val tolls: Boolean = false,
+    val highways: Boolean = false,
+    val shortest: Boolean = false,
     val listOpen: Boolean = false,
     val onList: (Boolean) -> Unit = {},
     val onToggleTolls: () -> Unit = {},
@@ -183,21 +186,40 @@ internal fun PreviewCard(preview: RoutePreview, onStart: () -> Unit, avoid: Avoi
                     Text("Start", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = OnGo)
                 }
             }
-            // Words here: no toll or highway icon is clear enough on its own. They wrap onto
-            // more rows with big text.
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AvoidToggle("No tolls", "tolls", preview.avoidTolls, avoid.onToggleTolls)
-                AvoidToggle("No highways", "highways", preview.avoidHighways, avoid.onToggleHighways)
-                AvoidToggle("Shortest", "shortest", preview.shortest, avoid.onToggleShortest, offLabel = "Use the shortest route", onLabel = "Use the fastest route")
-                val avoiding = avoid.roads.count { it.on }
-                AvoidToggle(
-                    if (avoiding == 0) "Avoid roads" else "Avoiding $avoiding",
-                    null,
-                    avoiding > 0,
-                    { avoid.onList(true) },
-                )
-            }
+            RouteOptionsButton(preview, avoid.roads.count { it.on }) { avoid.onList(true) }
+        }
+    }
+}
+
+/** "No tolls · avoiding 2 roads", or "Fastest route" when nothing is changed. */
+internal fun routeOptionsSummary(preview: RoutePreview, avoiding: Int): String =
+    listOfNotNull(
+        if (preview.shortest) "Shortest" else null,
+        if (preview.avoidTolls) "No tolls" else null,
+        if (preview.avoidHighways) "No highways" else null,
+        if (avoiding > 0) "avoiding $avoiding ${if (avoiding == 1) "road" else "roads"}" else null,
+    ).joinToString(" · ").replaceFirstChar { it.uppercase() }.ifEmpty { "Fastest route" }
+
+/** One wide button for every route choice, saying which are on, so the card stays short. */
+@Composable
+private fun RouteOptionsButton(preview: RoutePreview, avoiding: Int, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    val summary = routeOptionsSummary(preview, avoiding)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clip(shape)
+            .border(neonOutline(2.dp), shape)
+            .clickable(onClickLabel = "Change route options", role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = "Route options: $summary"; role = Role.Button }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Route options", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text(summary, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -209,9 +231,16 @@ internal fun AvoidRoadsDialog(avoid: AvoidActions, onClose: () -> Unit = { avoid
     var forgetting by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Roads to avoid", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() }) },
+        title = { Text("Route options", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Words here: no toll or highway icon is clear enough on its own.
+                Box(Modifier.fillMaxWidth()) { AvoidToggle("No tolls", "tolls", avoid.tolls, avoid.onToggleTolls, wide = true) }
+                Box(Modifier.fillMaxWidth()) { AvoidToggle("No highways", "highways", avoid.highways, avoid.onToggleHighways, wide = true) }
+                Box(Modifier.fillMaxWidth()) {
+                    AvoidToggle("Shortest", "shortest", avoid.shortest, avoid.onToggleShortest, offLabel = "Use the shortest route", onLabel = "Use the fastest route", wide = true)
+                }
+                Text("Roads to avoid", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
                 if (roads.isEmpty()) {
                     Text("None yet. Press and hold a road on the map to avoid it there.", style = MaterialTheme.typography.titleMedium)
                 } else {
@@ -250,12 +279,14 @@ private fun AvoidToggle(
     onClick: () -> Unit,
     offLabel: String = "Avoid $what",
     onLabel: String = "Allow $what",
+    wide: Boolean = false,
 ) {
     val shape = RoundedCornerShape(16.dp)
     val fill = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
+            .then(if (wide) Modifier.fillMaxWidth() else Modifier)
             .heightIn(min = 64.dp)
             .clip(shape)
             .then(if (on) Modifier.background(fill) else Modifier.background(MaterialTheme.colorScheme.surface))

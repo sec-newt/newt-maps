@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -44,6 +45,16 @@ class PickerScreenTest {
         composeRule.newtScreenshot("picker-ready-dark", dark = true) { screen(ready) }
         composeRule.onNodeWithText("Gonzalez Restaurants").assertIsDisplayed()
         composeRule.onNodeWithText("32.749302, -96.681877").assertIsDisplayed()
+    }
+
+    @Test fun copyAndBrowserWaitInTheMenu() {
+        var copied = false
+        composeRule.setContent { PickerScreen(ready, onOpenIn = {}, onCopy = { copied = true }, onOpenBrowser = {}) }
+        composeRule.onNodeWithText("Copy coordinates").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("More for this place").performClick()
+        composeRule.onNodeWithText("Open in browser").assertExists()
+        composeRule.onNodeWithText("Copy coordinates").performClick()
+        assertEquals(true, copied)
     }
 
     @Test fun readyLight() = composeRule.newtScreenshot("picker-ready-light", dark = false) { screen(ready) }

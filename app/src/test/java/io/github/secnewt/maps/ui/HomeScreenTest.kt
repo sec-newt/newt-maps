@@ -64,7 +64,9 @@ class HomeScreenTest {
 
     @Test fun allSetDark() {
         composeRule.newtScreenshot("home-allset-dark", dark = true) { HomeScreen(linksNeedTurningOn = false, onTurnOn = {}, mapApp = "Organic Maps") }
-        composeRule.onNodeWithContentDescription("Step 3 of 3, Try it, current").assertIsDisplayed()
+        // Set up: one line says so, and the steps step aside.
+        composeRule.onNodeWithText("Link opening on · Organic Maps").assertIsDisplayed()
+        composeRule.onNodeWithText("Then it does this").assertDoesNotExist()
     }
 
     @Test fun noMapAppDark() {

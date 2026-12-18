@@ -3,8 +3,6 @@ package io.github.secnewt.maps.ui
 import io.github.secnewt.ui.NewtButton
 import io.github.secnewt.ui.NewtPrimaryButton
 import io.github.secnewt.ui.NewtTone
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -135,13 +132,29 @@ fun MapScreen(
     guidance: Guidance? = null,
     onMute: () -> Unit = {},
     onStop: () -> Unit = {},
+    /** While driving: whether the map follows me. False after a drag or the overview. */
+    following: Boolean = true,
+    onRecenter: () -> Unit = {},
+    onOverview: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize()) {
         map()
         if (avoid.listOpen && guidance == null) AvoidRoadsDialog(avoid)
         if (guidance != null) {
             TurnBanner(guidance, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp))
-            TripBar(guidance, onMute, onStop, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp))
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp),
+            ) {
+                // One button that swaps: the whole route while following, back to me once not.
+                if (following) {
+                    MapPill(NewtIcons.Directions, "Overview", "Show the whole route", onOverview)
+                } else {
+                    MapPill(NewtIcons.MyLocation, "Re-center", "Follow me again", onRecenter)
+                }
+                TripBar(guidance, onMute, onStop)
+            }
             return@Box
         }
         // The search box on top and the buttons and card at the bottom share one column, so a
@@ -212,7 +225,7 @@ private fun SearchBar(searching: Boolean, onSearch: (String) -> Unit, onSettings
 
 /** A big square icon button with a solid back, so it reads over any part of the map. */
 @Composable
-private fun MapButton(icon: ImageVector, description: String, onClick: () -> Unit, size: Int = 64) {
+internal fun MapButton(icon: ImageVector, description: String, onClick: () -> Unit, size: Int = 64) {
     val shape = RoundedCornerShape(16.dp)
     Box(
         contentAlignment = Alignment.Center,
@@ -225,6 +238,26 @@ private fun MapButton(icon: ImageVector, description: String, onClick: () -> Uni
             .semantics { contentDescription = description },
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size((size / 2).dp))
+    }
+}
+
+/** A map button with a word beside its icon, on a solid back so it reads over the map. */
+@Composable
+private fun MapPill(icon: ImageVector, label: String, clickLabel: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .heightIn(min = 64.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(neonOutline(2.dp), shape)
+            .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+        Text(label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -265,7 +298,17 @@ private fun CardView(
                         }
                         is MapCard.Place -> {
                             Text(card.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                            if (!card.address.isNullOrEmpty()) Text(card.address, style = MaterialTheme.typography.titleMedium)
+                            if (!card.address.isNullOrEmpty()) {
+                                Text(card.address, style = MaterialTheme.typography.titleMedium)
+                            } else {
+                                // No address (a dropped pin): the coordinates say where it is.
+                                Text(
+                                    "%.5f, %.5f".format(card.lat, card.lng),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontFamily = NewtFonts.Mono,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             if (saved.isHome || saved.saved) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(if (saved.isHome) Icons.Filled.Home else Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
@@ -277,12 +320,6 @@ private fun CardView(
                                     )
                                 }
                             }
-                            Text(
-                                "%.5f, %.5f".format(card.lat, card.lng),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontFamily = NewtFonts.Mono,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
                         is MapCard.Note -> Text(card.text, style = MaterialTheme.typography.titleLarge)
                         is MapCard.AvoidRoad -> {
@@ -327,18 +364,24 @@ private fun CardView(
                     large = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // One more choice beside Directions (Save, or edit and delete once saved);
+                // the rest wait in the ⋮ menu.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (saved.saved) {
-                        NewtButton("Rename", onClick = { asking = Ask.Rename }, icon = Icons.Filled.Edit)
-                        NewtButton("Remove", onClick = { asking = Ask.Remove }, icon = Icons.Filled.Delete, modifier = Modifier.semantics { contentDescription = "Remove from saved places" })
+                        MapButton(Icons.Filled.Edit, "Rename", { asking = Ask.Rename }, size = 56)
+                        MapButton(Icons.Filled.Delete, "Remove from saved places", { asking = Ask.Remove }, size = 56)
                     } else {
                         NewtButton("Save", onClick = { asking = Ask.Save }, icon = Icons.Filled.Star, modifier = Modifier.semantics { contentDescription = "Save this place" })
                     }
-                    if (!saved.isHome) NewtButton("Set as home", onClick = { saved.onSetHome(card) }, icon = Icons.Filled.Home)
-                    NewtButton("Share", onClick = { onShare(card) }, icon = Icons.Filled.Share)
-                    NewtButton("Copy", onClick = { onCopy(card) }, icon = NewtIcons.Copy, modifier = Modifier.semantics { contentDescription = "Copy coordinates" })
-                    NewtButton("Open in", onClick = { onOpenElsewhere(card) }, icon = NewtIcons.OpenElsewhere, modifier = Modifier.semantics { contentDescription = "Open in another map app" })
+                    MoreMenu(
+                        "More for ${card.name}",
+                        listOfNotNull(
+                            if (!saved.isHome) "Set as home" to { saved.onSetHome(card) } else null,
+                            "Share" to { onShare(card) },
+                            "Copy coordinates" to { onCopy(card) },
+                            "Open in another map app" to { onOpenElsewhere(card) },
+                        ),
+                    )
                 }
             }
         }

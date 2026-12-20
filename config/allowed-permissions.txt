@@ -17,6 +17,13 @@ android.permission.INTERNET
 android.permission.ACCESS_FINE_LOCATION
 android.permission.ACCESS_COARSE_LOCATION
 
+# Directions keep going with another app on top or the screen off: a notification with the
+# next turn shows while a trip is under way, and only then.
+android.permission.FOREGROUND_SERVICE
+android.permission.FOREGROUND_SERVICE_LOCATION
+# Lets that notification show. Asked for when a trip is first started; trips work without it.
+android.permission.POST_NOTIFICATIONS
+
 # Added by MapLibre: lets the map notice when the connection comes back, to finish loading.
 android.permission.ACCESS_NETWORK_STATE
 

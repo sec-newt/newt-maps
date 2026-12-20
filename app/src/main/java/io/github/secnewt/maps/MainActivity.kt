@@ -46,6 +46,8 @@ import io.github.secnewt.maps.saved.HomeShortcut
 import io.github.secnewt.maps.saved.RecentPlaces
 import io.github.secnewt.maps.map.SunTimes
 import androidx.compose.runtime.produceState
+import io.github.secnewt.maps.nav.DrivingNote
+import io.github.secnewt.maps.nav.DrivingService
 import io.github.secnewt.maps.nav.NavGuidance
 import io.github.secnewt.maps.nav.RouteOptions
 import io.github.secnewt.maps.nav.Navigator
@@ -61,7 +63,10 @@ import io.github.secnewt.maps.ui.MapScreen
 import io.github.secnewt.maps.ui.linkHostsAllOn
 import io.github.secnewt.ui.NewtTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
@@ -84,6 +89,10 @@ class MainActivity : ComponentActivity() {
     private val driveHome = mutableStateOf(false)
     // Dark map and screen after sunset, even with the phone set to light (Settings switch).
     private val nightMap = mutableStateOf(true)
+    // Keeps the driving notification's next turn current, even with the screen off.
+    private var tripNote: kotlinx.coroutines.Job? = null
+    // Set when the trip finishes while the screen isn't drawing; the map shows "You've arrived" next time it is.
+    private val arrivedAway = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -186,6 +195,8 @@ class MainActivity : ComponentActivity() {
             afterPermission = null
             if (granted.values.any { it }) next?.invoke() else card = MapCard.Note("Location is off for Newt Maps. Turn it on in Settings to see where you are.")
         }
+        // The driving notification. The trip runs the same without it; it's only hidden.
+        val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
         val withLocation = { action: () -> Unit ->
             val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -242,6 +253,7 @@ class MainActivity : ComponentActivity() {
             Unit
         }
         val stopDriving = {
+            endTripNote()
             navigator.stop()
             driving = false
             route = null
@@ -255,10 +267,11 @@ class MainActivity : ComponentActivity() {
             if (driving && drivingLine.size >= 2) controller.drawRoute(drivingLine.map { it.lat to it.lng })
         }
         // While driving: move the arrow, keep the screen on, and finish on arrival.
-        LaunchedEffect(navState, driving) {
+        LaunchedEffect(navState, driving, arrivedAway.value) {
             if (!driving) return@LaunchedEffect
             (navState.tripState as? uniffi.ferrostar.TripState.Navigating)?.let { controller.drivingAt(it.snappedUserLocation.toAndroidLocation()) }
-            if (NavGuidance.arrived(navState)) {
+            if (NavGuidance.arrived(navState) || arrivedAway.value) {
+                arrivedAway.value = false
                 val name = destination?.name
                 stopDriving()
                 card = MapCard.Note(if (name != null) "You've arrived at $name." else "You've arrived.")
@@ -430,6 +443,14 @@ class MainActivity : ComponentActivity() {
                     controller.clearPlace()
                     controller.startDriving(this, puck)
                     driving = true
+                    startTripNote(currentOptions())
+                    // Asked once, on the first trip: a dialog at every start would get in the way.
+                    if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                        !navPrefs.getBoolean("asked_notifications", false)
+                    ) {
+                        navPrefs.edit().putBoolean("asked_notifications", true).apply()
+                        askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 }
             },
             following = controller.following.value,
@@ -513,8 +534,44 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Show the trip in a notification and keep it current. Collected here, not on screen,
+     * because the screen stops drawing when it's off and the turn must still update.
+     */
+    private fun startTripNote(options: RouteOptions) {
+        tripNote?.cancel()
+        DrivingService.start(this)
+        val practiceTrip = practice.value
+        tripNote = lifecycleScope.launch {
+            navigator.state(options)
+                .map { state -> if (NavGuidance.arrived(state)) null else NavGuidance.from(state, muted = false, practice = practiceTrip)?.let(DrivingNote::from) }
+                .distinctUntilChanged()
+                .collect { note ->
+                    if (note != null) DrivingService.update(this@MainActivity, note)
+                    else if (NavGuidance.arrived(navigator.state(options).value)) {
+                        // Arrived, maybe with the screen off: end the trip here, so location
+                        // stops now rather than when the app is next opened.
+                        endTripNote()
+                        navigator.stop()
+                        arrivedAway.value = true
+                    }
+                }
+        }
+    }
+
+    /** Take the notification down. The collector stops first, so a late turn can't put it back. */
+    private fun endTripNote() {
+        tripNote?.cancel()
+        tripNote = null
+        DrivingService.stop(this)
+    }
+
     override fun onDestroy() {
-        if (isFinishing) navigator.shutdown()
+        // The trip belongs to this screen; a new one starts without it, so end it here
+        // either way rather than leave a notification nobody can update.
+        // Only the screen running the trip ends it: a second copy of the map closing mustn't.
+        if (tripNote != null) endTripNote()
+        if (isFinishing) navigator.shutdown() else navigator.stop()
         super.onDestroy()
     }
 

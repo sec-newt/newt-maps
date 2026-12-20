@@ -146,11 +146,17 @@ fun MapScreen(
     following: Boolean = true,
     onRecenter: () -> Unit = {},
     onOverview: () -> Unit = {},
+    /** While driving: + on the trip bar, to find a stop on the way. */
+    onAddStop: () -> Unit = {},
+    /** Finding a stop mid-trip: the search and cards come back, and a place's big button adds it. */
+    addingStop: Boolean = false,
+    onStopHere: (MapCard.Place) -> Unit = {},
+    onBackToTrip: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize()) {
         map()
         if (avoid.listOpen && guidance == null) AvoidRoadsDialog(avoid)
-        if (guidance != null) {
+        if (guidance != null && !addingStop) {
             val swap = @Composable {
                 if (following) {
                     MapPill(NewtIcons.Directions, "Overview", "Show the whole route", onOverview)
@@ -166,7 +172,7 @@ fun MapScreen(
                         SpeedGauge(guidance.speed, guidance.speedLimit)
                         swap()
                     }
-                    TripBar(guidance, onMute, onStop)
+                    TripBar(guidance, onMute, onStop, onAddStop)
                 }
             }
             val config = LocalConfiguration.current
@@ -189,7 +195,7 @@ fun MapScreen(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     ) {
                         swap()
-                        TripBar(guidance, onMute, onStop)
+                        TripBar(guidance, onMute, onStop, onAddStop)
                     }
                 }
             } else {
@@ -205,17 +211,27 @@ fun MapScreen(
             verticalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp),
         ) {
-            SearchBar(searching, onSearch, onSettings, onBrowseSaved, Modifier)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Finding a stop mid-trip: the next turn stays on screen, above the search.
+                if (addingStop && guidance != null) TurnBanner(guidance, Modifier)
+                SearchBar(searching, onSearch, onSettings.takeIf { !addingStop }, onBrowseSaved, Modifier)
+            }
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
                 horizontalAlignment = Alignment.End,
                 // Full width, so the buttons sit on the right even with no card open.
                 modifier = Modifier.weight(1f, fill = false).fillMaxWidth().padding(top = 12.dp),
             ) {
-                MapButton(Icons.Filled.Add, "Zoom in", onZoomIn)
-                MapButton(NewtIcons.ZoomOut, "Zoom out", onZoomOut)
-                MapButton(NewtIcons.MyLocation, "Where am I", onMyLocation)
-                MapButton(Icons.Filled.Home, "Go home", onHome)
+                // Finding a stop: only the way back to the trip, so the turn, the search and the
+                // card have the room (home would end the trip; pinch zooms).
+                if (addingStop) {
+                    MapPill(NewtIcons.Directions, "Back to trip", "Back to the directions", onBackToTrip)
+                } else {
+                    MapButton(Icons.Filled.Add, "Zoom in", onZoomIn)
+                    MapButton(NewtIcons.ZoomOut, "Zoom out", onZoomOut)
+                    MapButton(NewtIcons.MyLocation, "Where am I", onMyLocation)
+                    MapButton(Icons.Filled.Home, "Go home", onHome)
+                }
                 // A card (a street tapped, a road to avoid) shows over a found route;
                 // closing it brings the route back.
                 if (card == null && preview != null) {
@@ -225,6 +241,7 @@ fun MapScreen(
                         card, onCloseCard, onShare, onCopy, onOpenElsewhere, onDirections, onPick, onClearRecent, onAvoidRoad, { avoid.onList(true) }, avoid.onToggleShortest,
                         SavedActions(placeSaved, placeIsHome, onSave, onRename, onRemove, onSetHome),
                         Modifier.weight(1f, fill = false),
+                        onStopHere = onStopHere.takeIf { addingStop },
                     )
                 }
             }
@@ -233,7 +250,7 @@ fun MapScreen(
 }
 
 @Composable
-private fun SearchBar(searching: Boolean, onSearch: (String) -> Unit, onSettings: () -> Unit, onBrowseSaved: () -> Unit, modifier: Modifier) {
+private fun SearchBar(searching: Boolean, onSearch: (String) -> Unit, onSettings: (() -> Unit)?, onBrowseSaved: () -> Unit, modifier: Modifier) {
     var text by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
     val go = { if (text.isNotBlank()) { focus.clearFocus(); onSearch(text.trim()) } }
@@ -260,7 +277,8 @@ private fun SearchBar(searching: Boolean, onSearch: (String) -> Unit, onSettings
                 .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
                 .onFocusChanged { if (it.isFocused && text.isBlank()) onBrowseSaved() },
         )
-        MapButton(Icons.Filled.Settings, "Settings", onSettings)
+        // None while adding a stop: Settings would leave the screen that holds the trip.
+        if (onSettings != null) MapButton(Icons.Filled.Settings, "Settings", onSettings)
     }
 }
 
@@ -344,6 +362,8 @@ private fun CardView(
     onFastest: () -> Unit,
     saved: SavedActions,
     modifier: Modifier,
+    /** Set while finding a stop mid-trip: the big button adds the place as a stop. */
+    onStopHere: ((MapCard.Place) -> Unit)? = null,
 ) {
     // Which question is open: a name to save under, a new name, or "remove this?".
     var asking by remember(card) { mutableStateOf<Ask?>(null) }
@@ -431,11 +451,11 @@ private fun CardView(
                 Text("Routes go around it at this spot. Mark more spots for a longer stretch.", style = MaterialTheme.typography.titleMedium)
             }
             if (card is MapCard.Place) {
-                // Directions is the one big green button; the rest say what they do.
+                // Directions is the one big green button (Add stop, mid-trip); the rest say what they do.
                 NewtPrimaryButton(
-                    "Directions",
-                    onClick = { onDirections(card) },
-                    icon = NewtIcons.Directions,
+                    if (onStopHere != null) "Add stop" else "Directions",
+                    onClick = { onStopHere?.invoke(card) ?: onDirections(card) },
+                    icon = if (onStopHere != null) Icons.Filled.Add else NewtIcons.Directions,
                     tone = NewtTone.Good,
                     large = true,
                     modifier = Modifier.fillMaxWidth(),

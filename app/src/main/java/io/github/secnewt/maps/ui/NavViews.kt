@@ -5,6 +5,7 @@ import io.github.secnewt.ui.NewtPrimaryButton
 import io.github.secnewt.ui.NewtTone
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
@@ -408,7 +409,7 @@ private fun LaneRow(lanes: List<LaneArrow>) {
 
 /** The strip at the bottom while driving: time and distance left, voice, and stop. */
 @Composable
-internal fun TripBar(guidance: Guidance, onMute: () -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TripBar(guidance: Guidance, onMute: () -> Unit, onStop: () -> Unit, onAddStop: () -> Unit = {}, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -422,8 +423,10 @@ internal fun TripBar(guidance: Guidance, onMute: () -> Unit, onStop: () -> Unit,
                     listOfNotNull(guidance.distanceLeft, "arrive ${guidance.arrival}", if (guidance.practice) "practice" else null).joinToString(" · "),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    modifier = Modifier.padding(bottom = 4.dp).weight(1f),
                 )
+                // + is a standard icon: alone, with its words for screen readers.
+                NavIconButton(Icons.Filled.Add, "Add a stop", onAddStop)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
                 if (guidance.muted) {

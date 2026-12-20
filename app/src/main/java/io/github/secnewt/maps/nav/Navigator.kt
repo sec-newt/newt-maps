@@ -99,7 +99,7 @@ class Navigator(context: Context) {
      * A route from where I am to [lat],[lng]. Throws [RouteProblem] with words for the card
      * when there's no location or the server can't be reached.
      */
-    suspend fun route(lat: Double, lng: Double, options: RouteOptions): Route {
+    suspend fun route(lat: Double, lng: Double, options: RouteOptions, via: List<Pair<Double, Double>> = emptyList()): Route {
         // Android's last known location can be hours old (from wherever GPS last ran);
         // routing from there draws a line that starts somewhere else. Wait for a new fix.
         val here = location.lastLocation()?.takeIf { FixAge.isFresh(it.elapsedRealtimeNanos, android.os.SystemClock.elapsedRealtimeNanos()) }
@@ -113,7 +113,9 @@ class Navigator(context: Context) {
             // calls it, and Android refuses network reads on the main one.
             val core = core(options)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                core.getRoutes(here.toUserLocation(), listOf(Waypoint(coordinate = GeographicCoordinate(lat, lng), kind = WaypointKind.BREAK)))
+                // Stops on the way ([via]) first, in order, then the place itself.
+                val stops = (via + (lat to lng)).map { (a, b) -> Waypoint(coordinate = GeographicCoordinate(a, b), kind = WaypointKind.BREAK) }
+                core.getRoutes(here.toUserLocation(), stops)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             // A newer request replaced this one: not a route problem, so nothing to show.

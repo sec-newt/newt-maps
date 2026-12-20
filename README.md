@@ -62,6 +62,12 @@ has it, the speed limit on a white sign. Your speed turns red once you're 5 mph 
 limit comes from OpenStreetMap through your own route server, along with the route, so
 nothing else is asked of anyone. Where OpenStreetMap has no limit, the sign stays hidden.
 
+**Add a stop on the way:** while driving, tap **+** on the bar at the bottom. The search box
+comes back (the voice keeps going); find the gas station or restaurant, then tap **Add stop**
+on its card. It's fitted in among the stops still ahead wherever it adds the least
+driving, and where you were headed stays last. **Back to trip** (or Back) returns to the
+directions without adding anything, even while the stop is still being looked up.
+
 **While driving**, drag the map to look around and a **Re-center** button appears; tap it to
 follow your arrow again. When the map is following you, the same button says **Overview** and
 shows the whole route.

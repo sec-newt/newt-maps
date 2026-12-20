@@ -150,6 +150,12 @@ class MapController {
         following.value = true
     }
 
+    /** Stop following me, so search results and a place can be shown mid-trip. */
+    fun stopFollowing() {
+        map?.locationComponent?.takeIf { it.isLocationComponentActivated }?.setCameraMode(CameraMode.NONE)
+        following.value = false
+    }
+
     /** The whole route on screen, north up, clear of the turn card and the trip bar. */
     fun overview() {
         val map = map ?: return

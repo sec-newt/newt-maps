@@ -52,6 +52,7 @@ import io.github.secnewt.maps.nav.NavGuidance
 import io.github.secnewt.maps.nav.RouteOptions
 import io.github.secnewt.maps.nav.Navigator
 import io.github.secnewt.maps.nav.RouteProblem
+import io.github.secnewt.maps.nav.StopOrder
 import io.github.secnewt.maps.nav.TollChoice
 import com.stadiamaps.ferrostar.core.location.toAndroidLocation
 import uniffi.ferrostar.Route
@@ -224,6 +225,10 @@ class MainActivity : ComponentActivity() {
         val currentOptions = { roadsVersion.let { RouteOptions(avoidTolls, avoidHighways, avoided.activeSpots(), shortest) } }
         val options = currentOptions()
         var driving by remember { mutableStateOf(false) }
+        // Mid-trip, looking for a stop on the way: the search and cards come back.
+        var addingStop by remember { mutableStateOf(false) }
+        // The place search running now, so leaving stop search can drop its late answer.
+        var searchJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
         var muted by remember { mutableStateOf(false) }
         val navState by remember(options) { navigator.state(options) }.collectAsState()
         val guidance = if (driving) NavGuidance.from(navState, muted, practice.value) else null
@@ -254,6 +259,10 @@ class MainActivity : ComponentActivity() {
         }
         val stopDriving = {
             endTripNote()
+            if (addingStop) { searchJob?.cancel(); searching = false }
+            addingStop = false
+            // A stop still being looked up mustn't restart the trip after it ends.
+            routeJob?.cancel()
             navigator.stop()
             driving = false
             route = null
@@ -324,8 +333,30 @@ class MainActivity : ComponentActivity() {
             if (handed.directions) findRoute(handed.place)
         }
         if (driving) BackHandler { stopDriving() }
+        // Finding a stop: Back returns to the trip (a card open on top closes first).
+        // Leave stop search: nothing half-looked-up may land on the trip afterwards.
+        val backToTrip = {
+            routeJob?.cancel()
+            searchJob?.cancel()
+            searching = false
+            addingStop = false
+            card = null
+            results = null
+            controller.clearPlace()
+            controller.recenter()
+        }
+        // Closing the "Adding…" card (Back or its close button) calls the stop off and goes
+        // back to the trip, as the README promises.
+        val closeOrCancel = {
+            if (driving && addingStop && routeJob?.isActive == true) {
+                backToTrip()
+            } else {
+                closeCard()
+            }
+        }
+        if (driving && addingStop) BackHandler { backToTrip() }
         if (route != null && !driving) BackHandler { route = null; controller.clearRoute() }
-        if (card != null) BackHandler { closeCard() }
+        if (card != null) BackHandler { closeOrCancel() }
         MapScreen(
             map = { NewtMap(controller, dark, startPosition(), onLongPress = { lat, lng ->
                     if (driving) return@NewtMap
@@ -355,7 +386,8 @@ class MainActivity : ComponentActivity() {
             onSearch = { text ->
                 searching = true
                 val near = controller.near()
-                scope.launch {
+                searchJob?.cancel()
+                searchJob = scope.launch {
                     val outcome = withContext(Dispatchers.IO) { search.search(text, near) }
                     searching = false
                     results = null
@@ -420,7 +452,7 @@ class MainActivity : ComponentActivity() {
             onZoomOut = { controller.zoomBy(-1.0) },
             onMyLocation = { withLocation(follow) },
             onSettings = onSettings,
-            onCloseCard = closeCard,
+            onCloseCard = closeOrCancel,
             onShare = { place ->
                 val text = "${place.name}\nhttps://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lng}#map=17/${place.lat}/${place.lng}"
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
@@ -455,6 +487,48 @@ class MainActivity : ComponentActivity() {
             },
             following = controller.following.value,
             onRecenter = { controller.recenter() },
+            onAddStop = { addingStop = true; card = null; results = null; controller.stopFollowing() },
+            addingStop = addingStop && driving,
+            onBackToTrip = backToTrip,
+            onStopHere = { stop ->
+                val dest = destination
+                val trip = navState.tripState as? uniffi.ferrostar.TripState.Navigating
+                if (dest != null && trip != null) {
+                    card = MapCard.Note("Adding ${stop.name} as a stop…")
+                    routeJob?.cancel()
+                    routeJob = scope.launch {
+                        try {
+                            // The new stop where it adds the least driving among any stops still
+                            // ahead; the destination stays last.
+                            val stopsAhead = {
+                                val now = navState.tripState as? uniffi.ferrostar.TripState.Navigating ?: trip
+                                StopOrder.stillAhead(now.remainingWaypoints.map { it.coordinate.lat to it.coordinate.lng })
+                            }
+                            var found: Route? = null
+                            // A stop reached while this was looked up mustn't come back: if the
+                            // stops ahead changed, look it up again from here.
+                            repeat(3) {
+                                if (found != null) return@repeat
+                                val now = navState.tripState as? uniffi.ferrostar.TripState.Navigating ?: trip
+                                val here = now.userLocation.coordinates.let { it.lat to it.lng }
+                                val ahead = stopsAhead()
+                                val via = StopOrder.insert(here, ahead, dest.lat to dest.lng, stop.lat to stop.lng)
+                                val route = navigator.route(dest.lat, dest.lng, currentOptions(), via)
+                                if (stopsAhead() == ahead) found = route
+                            }
+                            // Ended, or backed out, while it was being looked up: leave it.
+                            if (!driving || !addingStop) return@launch
+                            val route = found ?: throw RouteProblem("The trip moved on while the stop was being added. Tap Add stop again.")
+                            navigator.start(route, currentOptions(), practice.value)
+                            backToTrip()
+                        } catch (problem: RouteProblem) {
+                            card = MapCard.Note(problem.message.orEmpty())
+                        }
+                    }
+                } else {
+                    card = MapCard.Note("Can't add a stop just now. Try again in a moment.")
+                }
+            },
             onOverview = { controller.overview() },
             avoid = AvoidActions(
                 roads = roadsVersion.let { avoided.roads.map { r -> RoadChoice(r.name, r.on) } },

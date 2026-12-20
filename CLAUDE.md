@@ -34,7 +34,7 @@ the Newt packages (a 401), the GitHub login needs `read:packages`: ask the owner
   or sending anything more to one, needs the owner's OK and a README line. Location is
   asked for only when "where am I" is tapped, and never sent anywhere except as a search.
 - **7:1 contrast** for every text color, **no text under 16sp**, buttons at least 56dp
-  and rows at least 48dp tall, words next to icons. Must work at 200% text size and with
+  and rows at least 48dp tall, words next to icons that aren't standard (+, ⚙, 🗑, ✏, ⋮, ←, ✓ and search can stand alone with a TalkBack label). Must work at 200% text size and with
   TalkBack, and no two things on a screen read out the same.
 - **Animations stop when Android's animations are off.**
 - **Nothing slow on the main thread**: every network call and route runs off it, with a

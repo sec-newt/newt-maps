@@ -243,6 +243,26 @@ class MapScreenTest {
     @Test fun drivingExitLight() = composeRule.newtScreenshot("driving-exit-light", dark = false) { Screen(null, guidance = exitGuidance) }
     @Test fun drivingExitLargeText() = composeRule.newtScreenshot("driving-exit-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = exitGuidance) }
     @Test fun drivingLargeText() = composeRule.newtScreenshot("driving-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = guidance.copy(rerouting = true)) }
+    @Test fun drivingSpeedDark() = composeRule.newtScreenshot("driving-speed-dark", dark = true) { Screen(null, guidance = guidance.copy(speed = 38, speedLimit = 40)) }
+    @Test fun drivingSpeedOverLight() = composeRule.newtScreenshot("driving-speed-over-light", dark = false) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40)) }
+    @Test fun drivingSpeedLargeText() = composeRule.newtScreenshot("driving-speed-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40), following = false) }
+
+    @Test fun drivingSpeed130Percent() = composeRule.newtScreenshot("driving-speed-130pct", dark = true, fontScale = 1.3f) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40), following = false) }
+
+    /** Phone (Pixel 7 size) sideways at 200%: the speed, Re-center, Voice and End all still on screen. */
+    @Test @org.robolectric.annotation.Config(qualifiers = "w915dp-h412dp-land")
+    fun drivingSpeedSidewaysLargeText() {
+        composeRule.newtScreenshot("driving-speed-sideways-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40), following = false) }
+        composeRule.onNodeWithContentDescription("Going 47 miles an hour, speed limit 40, over the limit").assertIsDisplayed()
+        composeRule.onNodeWithText("Re-center").assertIsDisplayed()
+        composeRule.onNodeWithText("Voice on").assertIsDisplayed()
+        composeRule.onNodeWithText("End").assertIsDisplayed()
+    }
+
+    @Test fun speedReadsOutAsOneSentence() {
+        composeRule.setContent { NewtTheme(darkTheme = true) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40)) } }
+        composeRule.onNodeWithContentDescription("Going 47 miles an hour, speed limit 40, over the limit").assertExists()
+    }
 
     private val roads = listOf(RoadChoice("I 635 · Lyndon B. Johnson Freeway", on = true), RoadChoice("I 30", on = false))
     private val avoidCard = MapCard.AvoidRoad(

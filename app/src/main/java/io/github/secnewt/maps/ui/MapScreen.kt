@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -149,19 +151,50 @@ fun MapScreen(
         map()
         if (avoid.listOpen && guidance == null) AvoidRoadsDialog(avoid)
         if (guidance != null) {
-            TurnBanner(guidance, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp))
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp),
-            ) {
-                // One button that swaps: the whole route while following, back to me once not.
+            val swap = @Composable {
                 if (following) {
                     MapPill(NewtIcons.Directions, "Overview", "Show the whole route", onOverview)
                 } else {
                     MapPill(NewtIcons.MyLocation, "Re-center", "Follow me again", onRecenter)
                 }
-                TripBar(guidance, onMute, onStop)
+            }
+            val controls = @Composable { modifier: Modifier ->
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier) {
+                    // The speed on the left, where a car's own gauge is; one button that swaps on the
+                    // right: the whole route while following, back to me once not.
+                    SideBySideOrStacked(Modifier.fillMaxWidth()) {
+                        SpeedGauge(guidance.speed, guidance.speedLimit)
+                        swap()
+                    }
+                    TripBar(guidance, onMute, onStop)
+                }
+            }
+            val config = LocalConfiguration.current
+            if (config.screenWidthDp > config.screenHeightDp) {
+                // Sideways there's no room to stack: the turn on the left, the rest on the right,
+                // so nothing covers the street name.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp),
+                ) {
+                    // Left: the turn, with the speed under it. Right: the swap button and the trip bar.
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        TurnBanner(guidance, Modifier)
+                        Spacer(Modifier.weight(1f))
+                        SpeedGauge(guidance.speed, guidance.speedLimit)
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    ) {
+                        swap()
+                        TripBar(guidance, onMute, onStop)
+                    }
+                }
+            } else {
+                TurnBanner(guidance, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp))
+                controls(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp))
             }
             return@Box
         }
@@ -250,6 +283,33 @@ internal fun MapButton(icon: ImageVector, description: String, onClick: () -> Un
 }
 
 /** A map button with a word beside its icon, on a solid back so it reads over the map. */
+/**
+ * Two things: the first on the left and the second on the right when both fit on one line at
+ * their full size, otherwise the first above the second. Nothing gets squeezed.
+ */
+@Composable
+private fun SideBySideOrStacked(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier) { measurables, constraints ->
+        val gap = 12.dp.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val (left, right) = measurables.map { it.measure(loose) }
+        val width = constraints.maxWidth
+        if (left.width + gap + right.width <= width) {
+            val height = maxOf(left.height, right.height)
+            layout(width, height) {
+                left.place(0, height - left.height)
+                right.place(width - right.width, height - right.height)
+            }
+        } else {
+            val height = left.height + gap + right.height
+            layout(width, height) {
+                left.place(0, 0)
+                right.place(width - right.width, left.height + gap)
+            }
+        }
+    }
+}
+
 @Composable
 private fun MapPill(icon: ImageVector, label: String, clickLabel: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)

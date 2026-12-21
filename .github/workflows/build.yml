@@ -22,7 +22,7 @@ concurrency:
 jobs:
   newt:
     name: Newt
-    uses: sec-newt/newt-android-lib/.github/workflows/newt-app.yml@7bc3517a2eb3c744ed5e9d0b5a41eca6c2ee0401 # v2.0.1
+    uses: sec-newt/newt-android-lib/.github/workflows/newt-app.yml@9063b8fea17582b0339e7afc4fb6cdef301fc3b6 # v2.1.0
     # The app's names, used for the test APK and release files. scripts/new-app.sh sets these.
     with:
       app-slug: newt-maps

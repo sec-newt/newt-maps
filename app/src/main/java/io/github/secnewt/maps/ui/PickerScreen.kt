@@ -1,6 +1,9 @@
 package io.github.secnewt.maps.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -90,12 +93,17 @@ private fun Ready(
     onNewtMaps: ((Boolean) -> Unit)?,
 ) {
     val place = state.place
-    Heading(place.name ?: "Dropped pin")
+    // The title, with copying and the browser in the ⋮ menu beside it.
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f)) { Heading(place.name ?: "Dropped pin") }
+        MoreMenu("More for this place", listOf("Copy coordinates" to onCopy, "Open in browser" to onOpenBrowser))
+    }
     place.address?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
     Text(coordinates(place), style = MaterialTheme.typography.titleMedium)
     if (onNewtMaps != null) {
-        BigButton("Directions", primary = true) { onNewtMaps(true) }
+        // One main action (filled): see it on the map. Directions sits right under it.
         BigButton("Show on map", primary = true) { onNewtMaps(false) }
+        BigButton("Directions") { onNewtMaps(true) }
     }
     if (state.apps.isEmpty() && onNewtMaps == null) {
         Text(
@@ -105,8 +113,6 @@ private fun Ready(
     }
     // Newt Maps' own buttons lead when there; the other apps are the way out.
     state.apps.forEach { app -> BigButton("Open in ${app.label}", primary = onNewtMaps == null) { onOpenIn(app) } }
-    BigButton("Copy coordinates", onClick = onCopy)
-    BigButton("Open in browser", onClick = onOpenBrowser)
 }
 
 @Composable

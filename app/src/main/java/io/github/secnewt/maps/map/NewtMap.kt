@@ -94,11 +94,13 @@ class MapController {
 
     /** Draw a route ([points] as lat, lng) without moving the map: for a new route while driving. */
     fun drawRoute(points: List<Pair<Double, Double>>) {
+        routePoints = points
         val line = org.maplibre.geojson.LineString.fromLngLats(points.map { (lat, lng) -> Point.fromLngLat(lng, lat) })
         style?.getSourceAs<GeoJsonSource>(MapStyle.ROUTE_SOURCE)?.setGeoJson(line)
     }
 
     fun clearRoute() {
+        routePoints = emptyList()
         style?.getSourceAs<GeoJsonSource>(MapStyle.ROUTE_SOURCE)?.setGeoJson(org.maplibre.geojson.FeatureCollection.fromFeatures(emptyList()))
     }
 
@@ -123,6 +125,46 @@ class MapController {
         location.isLocationComponentEnabled = true
         location.renderMode = org.maplibre.android.location.modes.RenderMode.GPS
         location.setCameraMode(CameraMode.TRACKING_GPS, 600L, 17.0, null, null, null)
+        following.value = true
+        if (trackingListener == null) {
+            // Dragging the map stops it following; this is how the screen finds out.
+            trackingListener = object : org.maplibre.android.location.OnCameraTrackingChangedListener {
+                override fun onCameraTrackingDismissed() { following.value = false }
+                override fun onCameraTrackingChanged(currentMode: Int) { following.value = currentMode != CameraMode.NONE }
+            }.also(location::addOnCameraTrackingChangedListener)
+        }
+    }
+
+    /**
+     * While driving: true when the map follows me, false once I've dragged it away or asked
+     * for the whole route. The driving screen shows Re-center when it's false.
+     */
+    val following = androidx.compose.runtime.mutableStateOf(true)
+    private var routePoints: List<Pair<Double, Double>> = emptyList()
+    private var trackingListener: org.maplibre.android.location.OnCameraTrackingChangedListener? = null
+
+    /** Follow me again while driving, the road ahead pointing up. */
+    fun recenter() {
+        val location = map?.locationComponent?.takeIf { it.isLocationComponentActivated } ?: return
+        location.setCameraMode(CameraMode.TRACKING_GPS, 600L, 17.0, null, null, null)
+        following.value = true
+    }
+
+    /** Stop following me, so search results and a place can be shown mid-trip. */
+    fun stopFollowing() {
+        map?.locationComponent?.takeIf { it.isLocationComponentActivated }?.setCameraMode(CameraMode.NONE)
+        following.value = false
+    }
+
+    /** The whole route on screen, north up, clear of the turn card and the trip bar. */
+    fun overview() {
+        val map = map ?: return
+        if (routePoints.size < 2) return
+        map.locationComponent.takeIf { it.isLocationComponentActivated }?.setCameraMode(CameraMode.NONE)
+        following.value = false
+        val bounds = org.maplibre.android.geometry.LatLngBounds.Builder().includes(routePoints.map { (lat, lng) -> LatLng(lat, lng) }).build()
+        val height = map.height.toInt()
+        map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 0.0, 0.0, 80, maxOf(300, height * 2 / 5), 80, maxOf(300, height / 4)), 600)
     }
 
     /** Move the arrow while driving. */
@@ -134,9 +176,22 @@ class MapController {
     fun stopDriving(context: Context) {
         val location = map?.locationComponent?.takeIf { it.isLocationComponentActivated } ?: return
         location.setCameraMode(CameraMode.NONE)
+        // Ready for the next trip, which starts out following.
+        following.value = true
         location.renderMode = org.maplibre.android.location.modes.RenderMode.NORMAL
         location.locationEngine = org.maplibre.android.location.engine.LocationEngineDefault.getDefaultLocationEngine(context)
         map?.animateCamera(CameraUpdateFactory.bearingTo(0.0), 400)
+    }
+
+    /** Put the route back after the map's look changes; the new look starts empty. */
+    internal fun redrawRoute() {
+        if (routePoints.size >= 2) drawRoute(routePoints)
+    }
+
+    /** The arrow in the new theme's color, after the theme flips (at sunset, say). */
+    fun recolorPuck(context: Context, color: Int) {
+        val location = map?.locationComponent ?: return
+        if (location.isLocationComponentActivated) location.applyStyle(puck(context, color))
     }
 
     private fun puck(context: Context, color: Int) = LocationComponentOptions.builder(context)
@@ -275,6 +330,8 @@ fun NewtMap(
                 controller.style = style
                 controller.showSaved(controller.saved)
                 controller.place?.let { style.getSourceAs<GeoJsonSource>(MapStyle.PLACE_SOURCE)?.setGeoJson(it) }
+                // The route too: sunset, dark mode or a text size change can come mid-drive.
+                controller.redrawRoute()
             }
         }
     }

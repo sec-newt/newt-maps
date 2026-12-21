@@ -99,7 +99,7 @@ class Navigator(context: Context) {
      * A route from where I am to [lat],[lng]. Throws [RouteProblem] with words for the card
      * when there's no location or the server can't be reached.
      */
-    suspend fun route(lat: Double, lng: Double, options: RouteOptions): Route {
+    suspend fun route(lat: Double, lng: Double, options: RouteOptions, via: List<Pair<Double, Double>> = emptyList()): Route {
         // Android's last known location can be hours old (from wherever GPS last ran);
         // routing from there draws a line that starts somewhere else. Wait for a new fix.
         val here = location.lastLocation()?.takeIf { FixAge.isFresh(it.elapsedRealtimeNanos, android.os.SystemClock.elapsedRealtimeNanos()) }
@@ -113,14 +113,16 @@ class Navigator(context: Context) {
             // calls it, and Android refuses network reads on the main one.
             val core = core(options)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                core.getRoutes(here.toUserLocation(), listOf(Waypoint(coordinate = GeographicCoordinate(lat, lng), kind = WaypointKind.BREAK)))
+                // Stops on the way ([via]) first, in order, then the place itself.
+                val stops = (via + (lat to lng)).map { (a, b) -> Waypoint(coordinate = GeographicCoordinate(a, b), kind = WaypointKind.BREAK) }
+                core.getRoutes(here.toUserLocation(), stops)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             // A newer request replaced this one: not a route problem, so nothing to show.
             throw e
         } catch (e: java.io.IOException) {
             android.util.Log.w("Navigator", "route request failed", e)
-            throw RouteProblem("Couldn't reach the route server on persephone. Is it on, and is Tailscale connected?")
+            throw RouteProblem("Couldn't reach the route server on zeus. Is it on, and is Tailscale connected?")
         } catch (e: Exception) {
             // The server answered, but the answer couldn't be used: say so, with the reason,
             // instead of blaming the network.
@@ -156,7 +158,7 @@ class Navigator(context: Context) {
             }
         } catch (e: java.io.IOException) {
             android.util.Log.w("Navigator", "locate failed", e)
-            throw RouteProblem("Couldn't reach the route server on persephone. Is it on, and is Tailscale connected?")
+            throw RouteProblem("Couldn't reach the route server on zeus. Is it on, and is Tailscale connected?")
         }
     }
 
@@ -219,12 +221,12 @@ object VoiceAudio {
 }
 
 /**
- * Where routes come from: Valhalla on persephone, reached over Tailscale. Plain HTTP is
- * allowed to this one address only (res/xml/network_security_config.xml); the move to the
- * Proxmox server changes it here and there.
+ * Where routes come from: Valhalla on zeus, reached over Tailscale. Plain HTTP is
+ * allowed to this one address only (res/xml/network_security_config.xml); a move to another
+ * server changes it here and there.
  */
 object RouteServer {
-    const val HOST = "100.113.230.33"
+    const val HOST = "100.94.161.114"
     const val URL = "http://$HOST:8002/route"
     const val LOCATE_URL = "http://$HOST:8002/locate"
 }

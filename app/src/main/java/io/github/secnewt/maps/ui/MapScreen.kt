@@ -3,8 +3,6 @@ package io.github.secnewt.maps.ui
 import io.github.secnewt.ui.NewtButton
 import io.github.secnewt.ui.NewtPrimaryButton
 import io.github.secnewt.ui.NewtTone
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,6 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -40,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -78,7 +77,14 @@ sealed interface MapCard {
     data class Place(val name: String, val lat: Double, val lng: Double, val address: String? = null) : MapCard
 
     /** Everything a search found, nearest first-ish; tap one to see it. */
-    data class Results(val query: String, val hits: List<SearchHit>, val shortenedTo: String? = null, val title: String? = null) : MapCard
+    data class Results(
+        val query: String,
+        val hits: List<SearchHit>,
+        val shortenedTo: String? = null,
+        val title: String? = null,
+        /** Places picked from earlier searches, shown under [hits] when the empty search box is tapped. */
+        val recent: List<SearchHit> = emptyList(),
+    ) : MapCard
 
     /**
      * Something went wrong or needs saying ("Couldn't find that"). [roadsButton]: the
@@ -124,6 +130,7 @@ fun MapScreen(
     onHome: () -> Unit = {},
     /** The empty search box was tapped: a chance to show saved places. */
     onBrowseSaved: () -> Unit = {},
+    onClearRecent: () -> Unit = {},
     /** A found route waiting for Start; replaces the card. */
     preview: RoutePreview? = null,
     onStart: () -> Unit = {},
@@ -135,13 +142,66 @@ fun MapScreen(
     guidance: Guidance? = null,
     onMute: () -> Unit = {},
     onStop: () -> Unit = {},
+    /** While driving: whether the map follows me. False after a drag or the overview. */
+    following: Boolean = true,
+    onRecenter: () -> Unit = {},
+    onOverview: () -> Unit = {},
+    /** While driving: + on the trip bar, to find a stop on the way. */
+    onAddStop: () -> Unit = {},
+    /** Finding a stop mid-trip: the search and cards come back, and a place's big button adds it. */
+    addingStop: Boolean = false,
+    onStopHere: (MapCard.Place) -> Unit = {},
+    onBackToTrip: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize()) {
         map()
         if (avoid.listOpen && guidance == null) AvoidRoadsDialog(avoid)
-        if (guidance != null) {
-            TurnBanner(guidance, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp))
-            TripBar(guidance, onMute, onStop, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp))
+        if (guidance != null && !addingStop) {
+            val swap = @Composable {
+                if (following) {
+                    MapPill(NewtIcons.Directions, "Overview", "Show the whole route", onOverview)
+                } else {
+                    MapPill(NewtIcons.MyLocation, "Re-center", "Follow me again", onRecenter)
+                }
+            }
+            val controls = @Composable { modifier: Modifier ->
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier) {
+                    // The speed on the left, where a car's own gauge is; one button that swaps on the
+                    // right: the whole route while following, back to me once not.
+                    SideBySideOrStacked(Modifier.fillMaxWidth()) {
+                        SpeedGauge(guidance.speed, guidance.speedLimit)
+                        swap()
+                    }
+                    TripBar(guidance, onMute, onStop, onAddStop)
+                }
+            }
+            val config = LocalConfiguration.current
+            if (config.screenWidthDp > config.screenHeightDp) {
+                // Sideways there's no room to stack: the turn on the left, the rest on the right,
+                // so nothing covers the street name.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp),
+                ) {
+                    // Left: the turn, with the speed under it. Right: the swap button and the trip bar.
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        TurnBanner(guidance, Modifier)
+                        Spacer(Modifier.weight(1f))
+                        SpeedGauge(guidance.speed, guidance.speedLimit)
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    ) {
+                        swap()
+                        TripBar(guidance, onMute, onStop, onAddStop)
+                    }
+                }
+            } else {
+                TurnBanner(guidance, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp))
+                controls(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp))
+            }
             return@Box
         }
         // The search box on top and the buttons and card at the bottom share one column, so a
@@ -151,26 +211,37 @@ fun MapScreen(
             verticalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp),
         ) {
-            SearchBar(searching, onSearch, onSettings, onBrowseSaved, Modifier)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Finding a stop mid-trip: the next turn stays on screen, above the search.
+                if (addingStop && guidance != null) TurnBanner(guidance, Modifier)
+                SearchBar(searching, onSearch, onSettings.takeIf { !addingStop }, onBrowseSaved, Modifier)
+            }
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
                 horizontalAlignment = Alignment.End,
                 // Full width, so the buttons sit on the right even with no card open.
                 modifier = Modifier.weight(1f, fill = false).fillMaxWidth().padding(top = 12.dp),
             ) {
-                MapButton(Icons.Filled.Add, "Zoom in", onZoomIn)
-                MapButton(NewtIcons.ZoomOut, "Zoom out", onZoomOut)
-                MapButton(NewtIcons.MyLocation, "Where am I", onMyLocation)
-                MapButton(Icons.Filled.Home, "Go home", onHome)
+                // Finding a stop: only the way back to the trip, so the turn, the search and the
+                // card have the room (home would end the trip; pinch zooms).
+                if (addingStop) {
+                    MapPill(NewtIcons.Directions, "Back to trip", "Back to the directions", onBackToTrip)
+                } else {
+                    MapButton(Icons.Filled.Add, "Zoom in", onZoomIn)
+                    MapButton(NewtIcons.ZoomOut, "Zoom out", onZoomOut)
+                    MapButton(NewtIcons.MyLocation, "Where am I", onMyLocation)
+                    MapButton(Icons.Filled.Home, "Go home", onHome)
+                }
                 // A card (a street tapped, a road to avoid) shows over a found route;
                 // closing it brings the route back.
                 if (card == null && preview != null) {
                     PreviewCard(preview, onStart, avoid, onClosePreview, Modifier.weight(1f, fill = false))
                 } else if (card != null) {
                     CardView(
-                        card, onCloseCard, onShare, onCopy, onOpenElsewhere, onDirections, onPick, onAvoidRoad, { avoid.onList(true) }, avoid.onToggleShortest,
+                        card, onCloseCard, onShare, onCopy, onOpenElsewhere, onDirections, onPick, onClearRecent, onAvoidRoad, { avoid.onList(true) }, avoid.onToggleShortest,
                         SavedActions(placeSaved, placeIsHome, onSave, onRename, onRemove, onSetHome),
                         Modifier.weight(1f, fill = false),
+                        onStopHere = onStopHere.takeIf { addingStop },
                     )
                 }
             }
@@ -179,7 +250,7 @@ fun MapScreen(
 }
 
 @Composable
-private fun SearchBar(searching: Boolean, onSearch: (String) -> Unit, onSettings: () -> Unit, onBrowseSaved: () -> Unit, modifier: Modifier) {
+private fun SearchBar(searching: Boolean, onSearch: (String) -> Unit, onSettings: (() -> Unit)?, onBrowseSaved: () -> Unit, modifier: Modifier) {
     var text by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
     val go = { if (text.isNotBlank()) { focus.clearFocus(); onSearch(text.trim()) } }
@@ -206,13 +277,14 @@ private fun SearchBar(searching: Boolean, onSearch: (String) -> Unit, onSettings
                 .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
                 .onFocusChanged { if (it.isFocused && text.isBlank()) onBrowseSaved() },
         )
-        MapButton(Icons.Filled.Settings, "Settings", onSettings)
+        // None while adding a stop: Settings would leave the screen that holds the trip.
+        if (onSettings != null) MapButton(Icons.Filled.Settings, "Settings", onSettings)
     }
 }
 
 /** A big square icon button with a solid back, so it reads over any part of the map. */
 @Composable
-private fun MapButton(icon: ImageVector, description: String, onClick: () -> Unit, size: Int = 64) {
+internal fun MapButton(icon: ImageVector, description: String, onClick: () -> Unit, size: Int = 64) {
     val shape = RoundedCornerShape(16.dp)
     Box(
         contentAlignment = Alignment.Center,
@@ -228,6 +300,53 @@ private fun MapButton(icon: ImageVector, description: String, onClick: () -> Uni
     }
 }
 
+/** A map button with a word beside its icon, on a solid back so it reads over the map. */
+/**
+ * Two things: the first on the left and the second on the right when both fit on one line at
+ * their full size, otherwise the first above the second. Nothing gets squeezed.
+ */
+@Composable
+private fun SideBySideOrStacked(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier) { measurables, constraints ->
+        val gap = 12.dp.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val (left, right) = measurables.map { it.measure(loose) }
+        val width = constraints.maxWidth
+        if (left.width + gap + right.width <= width) {
+            val height = maxOf(left.height, right.height)
+            layout(width, height) {
+                left.place(0, height - left.height)
+                right.place(width - right.width, height - right.height)
+            }
+        } else {
+            val height = left.height + gap + right.height
+            layout(width, height) {
+                left.place(0, 0)
+                right.place(width - right.width, left.height + gap)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MapPill(icon: ImageVector, label: String, clickLabel: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .heightIn(min = 64.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(neonOutline(2.dp), shape)
+            .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+        Text(label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
 @Composable
 private fun CardView(
     card: MapCard,
@@ -237,11 +356,14 @@ private fun CardView(
     onOpenElsewhere: (MapCard.Place) -> Unit,
     onDirections: (MapCard.Place) -> Unit,
     onPick: (SearchHit) -> Unit,
+    onClearRecent: () -> Unit,
     onAvoidRoad: (MapCard.AvoidRoad) -> Unit,
     onRoadsList: () -> Unit,
     onFastest: () -> Unit,
     saved: SavedActions,
     modifier: Modifier,
+    /** Set while finding a stop mid-trip: the big button adds the place as a stop. */
+    onStopHere: ((MapCard.Place) -> Unit)? = null,
 ) {
     // Which question is open: a name to save under, a new name, or "remove this?".
     var asking by remember(card) { mutableStateOf<Ask?>(null) }
@@ -265,7 +387,17 @@ private fun CardView(
                         }
                         is MapCard.Place -> {
                             Text(card.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                            if (!card.address.isNullOrEmpty()) Text(card.address, style = MaterialTheme.typography.titleMedium)
+                            if (!card.address.isNullOrEmpty()) {
+                                Text(card.address, style = MaterialTheme.typography.titleMedium)
+                            } else {
+                                // No address (a dropped pin): the coordinates say where it is.
+                                Text(
+                                    "%.5f, %.5f".format(card.lat, card.lng),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontFamily = NewtFonts.Mono,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             if (saved.isHome || saved.saved) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(if (saved.isHome) Icons.Filled.Home else Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
@@ -277,12 +409,6 @@ private fun CardView(
                                     )
                                 }
                             }
-                            Text(
-                                "%.5f, %.5f".format(card.lat, card.lng),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontFamily = NewtFonts.Mono,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
                         is MapCard.Note -> Text(card.text, style = MaterialTheme.typography.titleLarge)
                         is MapCard.AvoidRoad -> {
@@ -302,6 +428,13 @@ private fun CardView(
                     modifier = Modifier.weight(1f, fill = false).heightIn(max = maxHeight).verticalScroll(rememberScrollState()),
                 ) {
                     card.hits.forEach { hit -> ResultRow(hit, onPick) }
+                    if (card.recent.isNotEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                            Text("Recent", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
+                            MoreMenu("More for recent places", listOf("Clear recent places" to onClearRecent))
+                        }
+                        card.recent.forEach { hit -> ResultRow(hit, onPick) }
+                    }
                 }
             }
             if (card is MapCard.Note && card.fastestButton) {
@@ -318,27 +451,33 @@ private fun CardView(
                 Text("Routes go around it at this spot. Mark more spots for a longer stretch.", style = MaterialTheme.typography.titleMedium)
             }
             if (card is MapCard.Place) {
-                // Directions is the one big green button; the rest say what they do.
+                // Directions is the one big green button (Add stop, mid-trip); the rest say what they do.
                 NewtPrimaryButton(
-                    "Directions",
-                    onClick = { onDirections(card) },
-                    icon = NewtIcons.Directions,
+                    if (onStopHere != null) "Add stop" else "Directions",
+                    onClick = { onStopHere?.invoke(card) ?: onDirections(card) },
+                    icon = if (onStopHere != null) Icons.Filled.Add else NewtIcons.Directions,
                     tone = NewtTone.Good,
                     large = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // One more choice beside Directions (Save, or edit and delete once saved);
+                // the rest wait in the ⋮ menu.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (saved.saved) {
-                        NewtButton("Rename", onClick = { asking = Ask.Rename }, icon = Icons.Filled.Edit)
-                        NewtButton("Remove", onClick = { asking = Ask.Remove }, icon = Icons.Filled.Delete, modifier = Modifier.semantics { contentDescription = "Remove from saved places" })
+                        MapButton(Icons.Filled.Edit, "Rename", { asking = Ask.Rename }, size = 56)
+                        MapButton(Icons.Filled.Delete, "Remove from saved places", { asking = Ask.Remove }, size = 56)
                     } else {
                         NewtButton("Save", onClick = { asking = Ask.Save }, icon = Icons.Filled.Star, modifier = Modifier.semantics { contentDescription = "Save this place" })
                     }
-                    if (!saved.isHome) NewtButton("Set as home", onClick = { saved.onSetHome(card) }, icon = Icons.Filled.Home)
-                    NewtButton("Share", onClick = { onShare(card) }, icon = Icons.Filled.Share)
-                    NewtButton("Copy", onClick = { onCopy(card) }, icon = NewtIcons.Copy, modifier = Modifier.semantics { contentDescription = "Copy coordinates" })
-                    NewtButton("Open in", onClick = { onOpenElsewhere(card) }, icon = NewtIcons.OpenElsewhere, modifier = Modifier.semantics { contentDescription = "Open in another map app" })
+                    MoreMenu(
+                        "More for ${card.name}",
+                        listOfNotNull(
+                            if (!saved.isHome) "Set as home" to { saved.onSetHome(card) } else null,
+                            "Share" to { onShare(card) },
+                            "Copy coordinates" to { onCopy(card) },
+                            "Open in another map app" to { onOpenElsewhere(card) },
+                        ),
+                    )
                 }
             }
         }

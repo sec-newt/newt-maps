@@ -25,6 +25,13 @@ class RotationTest {
             "screenLayout" to ActivityInfo.CONFIG_SCREEN_LAYOUT,
             "smallestScreenSize" to ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE,
             "keyboardHidden" to ActivityInfo.CONFIG_KEYBOARD_HIDDEN,
+            // Dark mode at sunset and a font size change mustn't cut off a trip either.
+            "uiMode" to ActivityInfo.CONFIG_UI_MODE,
+            "fontScale" to ActivityInfo.CONFIG_FONT_SCALE,
+            "density" to ActivityInfo.CONFIG_DENSITY,
+            "fontWeightAdjustment" to ActivityInfo.CONFIG_FONT_WEIGHT_ADJUSTMENT,
+            "locale" to ActivityInfo.CONFIG_LOCALE,
+            "layoutDirection" to ActivityInfo.CONFIG_LAYOUT_DIRECTION,
         )
         for ((name, flag) in needed) {
             assertTrue("MainActivity must handle $name itself", info.configChanges and flag != 0)

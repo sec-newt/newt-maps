@@ -31,6 +31,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +60,8 @@ fun HomeScreen(
     onBack: (() -> Unit)? = null,
     practice: Boolean = false,
     onPractice: (Boolean) -> Unit = {},
+    nightMap: Boolean = true,
+    onNightMap: (Boolean) -> Unit = {},
     mapApp: String? = null,
     /** My home's name and address, or null when it isn't set. */
     home: String? = null,
@@ -79,45 +86,41 @@ fun HomeScreen(
                     modifier = Modifier.semantics { heading() },
                 )
             }
-            Text("Open Google and Apple Maps links in the map app you pick.", style = MaterialTheme.typography.bodyLarge)
             val hasApp = mapApp != null
-            NewtSteps(
-                listOf(
-                    NewtStep(
-                        "Install a map app",
-                        if (hasApp) NewtStepState.Done else NewtStepState.Now,
-                        hint = if (hasApp) "$mapApp found" else "Install Organic Maps, CoMaps or Magic Earth",
-                    ),
-                    NewtStep(
-                        "Turn on link opening",
-                        when {
-                            !linksNeedTurningOn -> NewtStepState.Done
-                            hasApp -> NewtStepState.Now
-                            else -> NewtStepState.ToDo
-                        },
-                        hint = if (linksNeedTurningOn) "One time. Turn on every link on the next screen." else "On",
-                        action = { NewtPrimaryButton("Turn on", onClick = onTurnOn, modifier = Modifier.fillMaxWidth()) },
-                    ),
-                    NewtStep(
-                        "Try it",
-                        if (hasApp && !linksNeedTurningOn) NewtStepState.Now else NewtStepState.ToDo,
-                        hint = "Tap any maps link, or Share → Newt Maps",
-                    ),
-                ),
-            )
-            NewtSettingsCard("Then it does this", icon = Icons.Filled.Place) {
-                Text(
-                    "maps.google.com/… → opens in ${mapApp ?: "your map app"}",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                )
+            if (hasApp && !linksNeedTurningOn) {
+                // Set up: one line says so. The steps come back if link opening is turned off.
+                NewtSettingsCard("Maps links", icon = Icons.Filled.Place) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    ) {
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            "Link opening on · $mapApp",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            } else {
+                Text("Open Google and Apple Maps links in the map app you pick.", style = MaterialTheme.typography.bodyLarge)
+                SetupSteps(linksNeedTurningOn, onTurnOn, mapApp)
+                NewtSettingsCard("Then it does this", icon = Icons.Filled.Place) {
+                    Text(
+                        "maps.google.com/… → opens in ${mapApp ?: "your map app"}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    )
+                }
             }
             if (onBack != null) {
                 NewtSettingsCard("Home", icon = Icons.Filled.Home) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            home ?: "Not set. Search for your address, then tap Set as home on its card.",
+                            home ?: "Not set. Search for your address, then tap ⋮ and Set as home on its card.",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -126,8 +129,9 @@ fun HomeScreen(
                 }
                 NewtSettingsCard("Driving", icon = Icons.Filled.Settings) {
                     NewtSwitchRow("Practice drives", practice, onPractice, hint = "Drives the route by itself, so you can try it")
+                    NewtSwitchRow("Dark after sunset", nightMap, onNightMap, hint = "The map goes dark at night, even with the phone set to light")
                     NewtInfo(
-                        "Routes come from your own server on persephone, over Tailscale. The map comes from OpenFreeMap, " +
+                        "Routes come from your own server on zeus, over Tailscale. The map comes from OpenFreeMap, " +
                             "using OpenStreetMap data; it sees which area you look at, not who you are. Search uses " +
                             "Photon (komoot's public server, OpenStreetMap data) and sends what you type plus your " +
                             "location or the map's middle, so nearby places come first. Links are looked up with " +
@@ -138,4 +142,34 @@ fun HomeScreen(
             }
         }
     }
+}
+
+/** The three first-run steps: a map app, link opening, try it. */
+@Composable
+private fun SetupSteps(linksNeedTurningOn: Boolean, onTurnOn: () -> Unit, mapApp: String?) {
+    val hasApp = mapApp != null
+    NewtSteps(
+        listOf(
+            NewtStep(
+                "Install a map app",
+                if (hasApp) NewtStepState.Done else NewtStepState.Now,
+                hint = if (hasApp) "$mapApp found" else "Install Organic Maps, CoMaps or Magic Earth",
+            ),
+            NewtStep(
+                "Turn on link opening",
+                when {
+                    !linksNeedTurningOn -> NewtStepState.Done
+                    hasApp -> NewtStepState.Now
+                    else -> NewtStepState.ToDo
+                },
+                hint = if (linksNeedTurningOn) "One time. Turn on every link on the next screen." else "On",
+                action = { NewtPrimaryButton("Turn on", onClick = onTurnOn, modifier = Modifier.fillMaxWidth()) },
+            ),
+            NewtStep(
+                "Try it",
+                if (hasApp && !linksNeedTurningOn) NewtStepState.Now else NewtStepState.ToDo,
+                hint = "Tap any maps link, or Share → Newt Maps",
+            ),
+        ),
+    )
 }

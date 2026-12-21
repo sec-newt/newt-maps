@@ -43,12 +43,50 @@ are grey outlines. Screen readers say which in words ("Use the right 2 lanes"). 
 comes too soon for a warning, the arrows show near it (at most the last half mile) and nothing
 is said, since it's too late to talk someone over by then.
 
-Routes use toll roads when they're faster, like other map apps. Tap **No tolls** on the
-route card to keep away from them; the phone remembers that choice for later trips. It
+**Tap the empty search box** to see your saved places, and under them **Recent**: the last 8
+places you picked from a search. They're kept on the phone only; ⋮ next to Recent clears them.
+
+**A place's card** has one big **Directions** button, then **Save** (or ✏ rename and 🗑
+remove once it's saved) and **⋮**, which holds Set as home, Share, Copy coordinates and
+Open in another map app. A place with no address shows its coordinates instead. The 🏠
+button on the map finds a route home in one tap. Once a home is set, long-press the Newt Maps
+icon on the home screen and tap **Drive home** to open straight to the route home (drag it out
+to keep it on the home screen as its own icon).
+
+**The route card** shows the time, distance and a big **Start**. Under it, **Route options**
+says what's on ("No tolls · avoiding 1 road") and opens the switches: No tolls, No highways,
+Shortest, and the roads you've marked to avoid.
+
+**Speed:** while driving, the bottom left shows how fast you're going and, when the map data
+has it, the speed limit on a white sign. Your speed turns red once you're 5 mph over. The
+limit comes from OpenStreetMap through your own route server, along with the route, so
+nothing else is asked of anyone. Where OpenStreetMap has no limit, the sign stays hidden.
+
+**Add a stop on the way:** while driving, tap **+** on the bar at the bottom. The search box
+comes back (the voice keeps going); find the gas station or restaurant, then tap **Add stop**
+on its card. It's fitted in among the stops still ahead wherever it adds the least
+driving, and where you were headed stays last. **Back to trip** (or Back) returns to the
+directions without adding anything, even while the stop is still being looked up.
+
+**While driving**, drag the map to look around and a **Re-center** button appears; tap it to
+follow your arrow again. When the map is following you, the same button says **Overview** and
+shows the whole route.
+
+**Directions keep going in the background.** Switch to music, answer a text or let the screen
+lock, and the voice still calls every turn. While a trip is under way a notification shows the
+next turn ("0.3 mi · Main Street") and when you'll get there; tap it to come back to the map. It
+goes away when you arrive or tap Stop. The first trip asks to allow notifications; say no and
+the voice still works, the notification is just hidden. Swiping Newt Maps away ends the trip.
+
+Routes use toll roads when they're faster, like other map apps. Tap **Route options** on the
+route card, then **No tolls**, to keep away from them; the phone remembers that choice for later trips. It
 still uses a short toll stretch when there's no sensible way around one.
 
 **One-time setup:** Android won't let a third-party app take google.com or apple.com links
 by itself. Open Newt Maps → **Turn on link opening** → Add links → turn on every link.
+- **Dark after sunset:** the map and its buttons go dark at night, even with the phone set to
+  light, and back to light in the morning. Sunset is worked out on the phone from the date and
+  where the map is; nothing is looked up. Turn it off in Settings → Driving → Dark after sunset.
 - **Black ICE colors:** follows Newt Home. Type `ice on` at Newt Home's prompt and this app
   uses the same neon cyan-on-black colors in dark mode; `ice off` goes back to Tokyo Night.
   Light mode stays as it is.

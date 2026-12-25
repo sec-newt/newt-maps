@@ -1,11 +1,11 @@
 package io.github.secnewt.maps.nav
 
-import java.util.Locale
 import uniffi.ferrostar.LaneInfo
 import uniffi.ferrostar.Route
 import uniffi.ferrostar.RouteStep
 import uniffi.ferrostar.SpokenInstruction
 import uniffi.ferrostar.VisualInstruction
+import java.util.Locale
 
 /** One lane at the next move, left to right: its arrow, and whether it gets me there. */
 data class LaneArrow(val turn: Turn, val usable: Boolean)
@@ -43,7 +43,6 @@ object Lanes {
         return if (call > 0.0) call else minOf(sign, ArrivalCallouts.HALF_MILE)
     }
 
-
     /**
      * What the card shows [metersLeft] before [step]'s move: the lane arrows with their words
      * for screen readers, once the lanes matter ([showFrom]); nothing when every lane works.
@@ -60,8 +59,11 @@ object Lanes {
      * that is, the one matching the move ([move]: "slight right") is used, then its first.
      */
     fun arrow(lane: LaneInfo, move: String? = null): LaneArrow {
-        val word = if (lane.active) lane.activeDirection ?: lane.directions.firstOrNull { it == move } ?: lane.directions.firstOrNull()
-        else lane.directions.firstOrNull()
+        val word = if (lane.active) {
+            lane.activeDirection ?: lane.directions.firstOrNull { it == move } ?: lane.directions.firstOrNull()
+        } else {
+            lane.directions.firstOrNull()
+        }
         return LaneArrow(direction(word), lane.active)
     }
 
@@ -95,8 +97,11 @@ object Lanes {
         // left: "Use lane 2 from the left", "Use lanes 1 and 3 from the left".
         if (!together || (!atLeft && !atRight && !centered)) {
             val numbers = picked.map { it + 1 }
-            return if (numbers.size == 1) "Use lane ${numbers[0]} from the left"
-            else "Use lanes ${numbers.dropLast(1).joinToString(", ")} and ${numbers.last()} from the left"
+            return if (numbers.size == 1) {
+                "Use lane ${numbers[0]} from the left"
+            } else {
+                "Use lanes ${numbers.dropLast(1).joinToString(", ")} and ${numbers.last()} from the left"
+            }
         }
         val which = when {
             atRight -> "right"

@@ -21,17 +21,27 @@ class RecentPlacesTest {
     private val hardware = SavedPlace("Example Hardware", 32.95, -96.65)
 
     @Test fun newestFirstAndKeptBetweenRuns() {
-        RecentPlaces(file).apply { add(tacos); add(hardware) }
+        RecentPlaces(file).apply {
+            add(tacos)
+            add(hardware)
+        }
         assertEquals(listOf(hardware, tacos), RecentPlaces(file).places)
     }
 
     @Test fun pickingAgainMovesItUpInsteadOfShowingTwice() {
-        val recent = RecentPlaces(file).apply { add(tacos); add(hardware); add(tacos.copy(lat = tacos.lat + 0.0001)) }
+        val recent = RecentPlaces(file).apply {
+            add(tacos)
+            add(hardware)
+            add(tacos.copy(lat = tacos.lat + 0.0001))
+        }
         assertEquals(listOf("Taco place", "Example Hardware"), recent.places.map { it.name })
     }
 
     @Test fun shopsNextDoorBothStay() {
-        val recent = RecentPlaces(file).apply { add(tacos); add(hardware.copy(lat = tacos.lat + 0.0001, lng = tacos.lng)) }
+        val recent = RecentPlaces(file).apply {
+            add(tacos)
+            add(hardware.copy(lat = tacos.lat + 0.0001, lng = tacos.lng))
+        }
         assertEquals(listOf("Example Hardware", "Taco place"), recent.places.map { it.name })
     }
 
@@ -48,7 +58,10 @@ class RecentPlacesTest {
     }
 
     @Test fun clearForgetsThemForGood() {
-        RecentPlaces(file).apply { add(tacos); clear() }
+        RecentPlaces(file).apply {
+            add(tacos)
+            clear()
+        }
         assertTrue(RecentPlaces(file).places.isEmpty())
     }
 

@@ -4,6 +4,7 @@ enum class Why { NO_LINK, NO_LOCATION, NO_INTERNET, NOTHING_FOUND }
 
 sealed interface Outcome {
     data class Found(val place: LinkResult.Place) : Outcome
+
     /** [searchText]: the text a text-only link carried, so the picker can offer it to a map app's own search. */
     data class NotFound(val why: Why, val link: String?, val searchText: String? = null) : Outcome
 }

@@ -11,7 +11,10 @@ class HighwayCallsTest {
 
     // On I 99 for about 5½ miles, then exit 12 toward Elm Street, as Valhalla says it.
     private val freeway = step(
-        "Example Freeway", 8781.0, ManeuverType.OFF_RAMP, ManeuverModifier.SLIGHT_RIGHT,
+        "Example Freeway",
+        8781.0,
+        ManeuverType.OFF_RAMP,
+        ManeuverModifier.SLIGHT_RIGHT,
         calls = listOf(
             8771.0 to "Continue for 5 miles.",
             952.0 to "In 1 mile, Take exit 12 on the right.",
@@ -44,7 +47,10 @@ class HighwayCallsTest {
         val short = freeway.copy(distance = 3500.0)
         assertEquals(3, HighwayCalls.addTo(route(short)).steps[0].spokenInstructions.size)
         val street = step(
-            "Elm Street", 6000.0, ManeuverType.TURN, ManeuverModifier.RIGHT,
+            "Elm Street",
+            6000.0,
+            ManeuverType.TURN,
+            ManeuverModifier.RIGHT,
             calls = listOf(5990.0 to "Continue for 4 miles.", 448.0 to "In a half mile, Turn right onto Hillsdale Lane.", 108.0 to "Turn right onto Hillsdale Lane. Then Turn left onto Greentree Lane."),
         )
         val calls = HighwayCalls.addTo(route(street)).steps[0].spokenInstructions.map { it.text }
@@ -62,7 +68,10 @@ class HighwayCallsTest {
     @Test
     fun `the last road doesn't say then your destination`() {
         val last = step(
-            "Elm Street", 4000.0, ManeuverType.ARRIVE, ManeuverModifier.LEFT,
+            "Elm Street",
+            4000.0,
+            ManeuverType.ARRIVE,
+            ManeuverModifier.LEFT,
             calls = listOf(3990.0 to "Continue for 2 miles.", 40.0 to "Your destination is on the left."),
         )
         assertEquals("Continue on Elm Street for 2 miles.", HighwayCalls.addTo(route(last)).steps[0].spokenInstructions[0].text)
@@ -80,7 +89,10 @@ class HighwayCallsTest {
     @Test
     fun `short stretches keep Valhalla's own words`() {
         val short = step(
-            "Elm Street", 300.0, ManeuverType.TURN, ManeuverModifier.RIGHT,
+            "Elm Street",
+            300.0,
+            ManeuverType.TURN,
+            ManeuverModifier.RIGHT,
             calls = listOf(290.0 to "Continue for 1000 feet.", 40.0 to "Turn right onto Oak Street."),
         )
         assertEquals("Continue for 1000 feet.", HighwayCalls.addTo(route(short)).steps[0].spokenInstructions[0].text)

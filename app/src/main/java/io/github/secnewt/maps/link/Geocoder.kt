@@ -7,7 +7,9 @@ sealed interface GeoResult {
 }
 
 /** Looks up text that has no coordinates. Nominatim today; search on zeus later. */
-interface Geocoder { fun find(text: String): GeoResult }
+interface Geocoder {
+    fun find(text: String): GeoResult
+}
 
 private val HOUSE_NUMBER = Regex("""(?<![\w-])\d+[A-Za-z]?\s+\S""")
 

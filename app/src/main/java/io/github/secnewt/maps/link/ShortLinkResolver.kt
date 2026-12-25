@@ -8,7 +8,9 @@ import java.net.URL
 data class Hop(val status: Int, val location: String?)
 
 /** One request to a short link, without following the redirect. Throws IOException when offline. */
-fun interface HopFetcher { fun fetch(url: String): Hop }
+fun interface HopFetcher {
+    fun fetch(url: String): Hop
+}
 
 enum class Reason { NO_INTERNET, LEFT_COMPANY, TOO_MANY_HOPS, NOT_HTTPS, NO_REDIRECT }
 
@@ -55,7 +57,11 @@ class ShortLinkResolver(private val fetcher: HopFetcher = HttpHopFetcher()) {
      * before any fetch happens.
      */
     private fun httpsEntry(url: String): String? {
-        val uri = try { URI(url) } catch (_: Exception) { return null }
+        val uri = try {
+            URI(url)
+        } catch (_: Exception) {
+            return null
+        }
         return when (uri.scheme?.lowercase()) {
             "https" -> url
             "http" -> try {
@@ -68,7 +74,11 @@ class ShortLinkResolver(private val fetcher: HopFetcher = HttpHopFetcher()) {
     }
 
     private fun companyOf(url: String): Set<String>? {
-        val host = try { URI(url).host?.lowercase() } catch (_: Exception) { null } ?: return null
+        val host = try {
+            URI(url).host?.lowercase()
+        } catch (_: Exception) {
+            null
+        } ?: return null
         return listOf(GOOGLE, APPLE).firstOrNull { host in it }
     }
 

@@ -3,8 +3,8 @@ package io.github.secnewt.maps.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -107,7 +107,10 @@ class PickerScreenTest {
     }
 
     private val failedWithSearch = PickerState.Failed(
-        Why.NOTHING_FOUND, canOpenBrowser = true, searchText = "The Catch 5949 Broadway Blvd", apps = apps,
+        Why.NOTHING_FOUND,
+        canOpenBrowser = true,
+        searchText = "The Catch 5949 Broadway Blvd",
+        apps = apps,
     )
 
     @Test fun failedWithSearchDark() {

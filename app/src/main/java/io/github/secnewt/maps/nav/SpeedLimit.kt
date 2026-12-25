@@ -19,7 +19,11 @@ object SpeedLimit {
      */
     fun mph(json: String?): Int? {
         if (json.isNullOrBlank()) return null
-        val max = try { JSONObject(json).optJSONObject("maxspeed") } catch (_: JSONException) { null } ?: return null
+        val max = try {
+            JSONObject(json).optJSONObject("maxspeed")
+        } catch (_: JSONException) {
+            null
+        } ?: return null
         if (!max.has("speed")) return null
         val speed = max.optDouble("speed", Double.NaN).takeIf { it.isFinite() && it > 0 } ?: return null
         return when (max.optString("unit", "km/h")) {

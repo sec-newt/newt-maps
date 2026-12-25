@@ -28,7 +28,6 @@ class HomeShortcutTest {
         assertTrue(shortcuts.isEmpty())
     }
 
-
     @Test fun opensTheOpenMapAndAsksForTheRouteHome() {
         val intent = HomeShortcut.intent(context)
         assertEquals(HomeShortcut.ACTION, intent.action)

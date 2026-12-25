@@ -22,7 +22,9 @@ class SavedPlaces(private val file: File) {
     var places: List<SavedPlace> = emptyList()
         private set
 
-    init { load() }
+    init {
+        load()
+    }
 
     /** The saved place at this spot (within about 30 m), if any. */
     fun at(lat: Double, lng: Double): SavedPlace? = places.firstOrNull { near(it, lat, lng) }
@@ -77,7 +79,11 @@ class SavedPlaces(private val file: File) {
     private fun near(place: SavedPlace, lat: Double, lng: Double) = PhotonSearch.miles(place.lat, place.lng, lat, lng) < SAME_PLACE_MILES
 
     private fun load() {
-        val text = try { if (file.exists()) file.readText() else return } catch (_: IOException) { return }
+        val text = try {
+            if (file.exists()) file.readText() else return
+        } catch (_: IOException) {
+            return
+        }
         try {
             val json = JSONObject(text)
             home = json.optJSONObject("home")?.let(::place)
@@ -104,7 +110,10 @@ class SavedPlaces(private val file: File) {
         home?.let { json.put("home", json(it)) }
         val temp = File(file.path + ".tmp")
         temp.writeText(json.toString(2))
-        if (!temp.renameTo(file)) { file.writeText(json.toString(2)); temp.delete() }
+        if (!temp.renameTo(file)) {
+            file.writeText(json.toString(2))
+            temp.delete()
+        }
     }
 
     companion object {

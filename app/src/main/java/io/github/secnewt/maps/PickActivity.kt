@@ -68,8 +68,12 @@ class PickActivity : ComponentActivity() {
                     },
                     onCopy = { place?.let(::copy) },
                     onOpenBrowser = { link?.let(::openInBrowser) },
-                    onNewtMaps = if (intent.getBooleanExtra(EXTRA_FROM_MAP, false)) null else { directions ->
-                        place?.let { openInNewtMaps(it, directions) }
+                    onNewtMaps = if (intent.getBooleanExtra(EXTRA_FROM_MAP, false)) {
+                        null
+                    } else {
+                        { directions ->
+                            place?.let { openInNewtMaps(it, directions) }
+                        }
                     },
                     onSearchIn = { app ->
                         (state as? PickerState.Failed)?.searchText?.let {

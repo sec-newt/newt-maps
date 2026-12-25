@@ -34,6 +34,7 @@ sealed interface SearchOutcome {
     data class Results(val hits: List<SearchHit>, val shortenedTo: String? = null) : SearchOutcome
     data object NotFound : SearchOutcome
     data object NoInternet : SearchOutcome
+
     /** The server was reached (or looked up) but didn't answer in time: a slow link, not none. */
     data object TimedOut : SearchOutcome
     data object ServerProblem : SearchOutcome
@@ -172,8 +173,10 @@ class PhotonSearch(
             // Kept inside the world's edges: Photon refuses a box past ±180 / ±90.
             return "%.4f,%.4f,%.4f,%.4f".format(
                 java.util.Locale.US,
-                (lng - dLng).coerceAtLeast(-180.0), (lat - dLat).coerceAtLeast(-90.0),
-                (lng + dLng).coerceAtMost(180.0), (lat + dLat).coerceAtMost(90.0),
+                (lng - dLng).coerceAtLeast(-180.0),
+                (lat - dLat).coerceAtLeast(-90.0),
+                (lng + dLng).coerceAtMost(180.0),
+                (lat + dLat).coerceAtMost(90.0),
             )
         }
 

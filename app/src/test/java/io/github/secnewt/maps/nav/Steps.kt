@@ -1,6 +1,5 @@
 package io.github.secnewt.maps.nav
 
-import java.util.UUID
 import uniffi.ferrostar.BoundingBox
 import uniffi.ferrostar.GeographicCoordinate
 import uniffi.ferrostar.ManeuverModifier
@@ -10,6 +9,7 @@ import uniffi.ferrostar.RouteStep
 import uniffi.ferrostar.SpokenInstruction
 import uniffi.ferrostar.VisualInstruction
 import uniffi.ferrostar.VisualInstructionContent
+import java.util.UUID
 
 /** Small hand-made route steps, shaped like what Ferrostar makes of Valhalla's answers. */
 object Steps {

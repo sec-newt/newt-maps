@@ -14,12 +14,19 @@ class NameChangesTest {
 
     // US 75 becomes I 45 (a name change, going straight), then exit 284A on I 45.
     private val us75 = step(
-        "North Central Expressway", 15_590.0, ManeuverType.NEW_NAME, sign = "Julius Schepps Freeway",
+        "North Central Expressway",
+        15_590.0,
+        ManeuverType.NEW_NAME,
+        sign = "Julius Schepps Freeway",
         calls = listOf(15_580.0 to "Continue for 10 miles.", 952.0 to "In 1 mile, Continue on I 45.", 272.0 to "Continue on I 45, Julius Schepps Freeway."),
         points = 5,
     )
     private val i45 = step(
-        "Julius Schepps Freeway", 1174.0, ManeuverType.OFF_RAMP, ManeuverModifier.SLIGHT_RIGHT, sign = "Take exit 284A on the right.",
+        "Julius Schepps Freeway",
+        1174.0,
+        ManeuverType.OFF_RAMP,
+        ManeuverModifier.SLIGHT_RIGHT,
+        sign = "Take exit 284A on the right.",
         calls = listOf(952.0 to "In 1 mile, Take exit 284A on the right.", 272.0 to "Take exit 284A on the right."),
         points = 3,
     )

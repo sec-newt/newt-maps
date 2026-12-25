@@ -129,8 +129,12 @@ class MapController {
         if (trackingListener == null) {
             // Dragging the map stops it following; this is how the screen finds out.
             trackingListener = object : org.maplibre.android.location.OnCameraTrackingChangedListener {
-                override fun onCameraTrackingDismissed() { following.value = false }
-                override fun onCameraTrackingChanged(currentMode: Int) { following.value = currentMode != CameraMode.NONE }
+                override fun onCameraTrackingDismissed() {
+                    following.value = false
+                }
+                override fun onCameraTrackingChanged(currentMode: Int) {
+                    following.value = currentMode != CameraMode.NONE
+                }
             }.also(location::addOnCameraTrackingChangedListener)
         }
     }
@@ -284,8 +288,11 @@ fun NewtMap(
             // For the emulator test's log: how many street names are on screen once drawing settles.
             mapView.addOnDidBecomeIdleListener {
                 val all = RectF(0f, 0f, mapView.width.toFloat(), mapView.height.toFloat())
-                android.util.Log.i("NewtMap", "idle: ${map.queryRenderedFeatures(all, "street-names").size} street labels, " +
-                    "${map.queryRenderedFeatures(all, MapStyle.STREET_HIT_LAYER).size} named roads, layers ${map.style?.layers?.size}")
+                android.util.Log.i(
+                    "NewtMap",
+                    "idle: ${map.queryRenderedFeatures(all, "street-names").size} street labels, " +
+                        "${map.queryRenderedFeatures(all, MapStyle.STREET_HIT_LAYER).size} named roads, layers ${map.style?.layers?.size}",
+                )
             }
             mapView.addOnDidFailLoadingMapListener { error -> android.util.Log.w("NewtMap", "map failed to load: $error") }
             map.addOnMapLongClickListener { point ->
@@ -298,7 +305,8 @@ fun NewtMap(
                 // A saved place wins over the street under it.
                 val mine = map.queryRenderedFeatures(
                     RectF(screen.x - reach, screen.y - reach, screen.x + reach, screen.y + reach),
-                    "saved-dot", "saved-names",
+                    "saved-dot",
+                    "saved-names",
                 ).firstNotNullOfOrNull { feature ->
                     val at = feature.geometry() as? Point ?: return@firstNotNullOfOrNull null
                     feature.getStringProperty("name")?.let { MapCard.Place(it, at.latitude(), at.longitude()) }

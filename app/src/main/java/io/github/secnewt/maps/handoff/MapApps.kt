@@ -16,14 +16,14 @@ fun geoUri(place: LinkResult.Place): String {
     return "geo:$at?q=$at$label"
 }
 
+/** geo:0,0?q=<text> — the standard "search for this" form, as GeoShare uses. */
+fun geoSearchUri(text: String): String = "geo:0,0?q=${Uri.encode(text)}"
+
 /**
  * Plain decimal, never scientific notation (Double.toString() would emit "5.0E-5" for
  * 0.00005, which map apps can't parse as a coordinate). At most 6 decimal places;
  * trailing zeros and a trailing dot are trimmed.
  */
-/** geo:0,0?q=<text> — the standard "search for this" form, as GeoShare uses. */
-fun geoSearchUri(text: String): String = "geo:0,0?q=${Uri.encode(text)}"
-
 internal fun formatCoord(value: Double): String =
     String.format(Locale.US, "%.6f", value).trimEnd('0').trimEnd('.')
 

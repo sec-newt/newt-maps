@@ -51,7 +51,9 @@ class AvoidedRoads(private val file: File) {
     var roads: List<AvoidedRoad> = emptyList()
         private set
 
-    init { load() }
+    init {
+        load()
+    }
 
     /**
      * Avoid [road] too. Spots on a road already in the list join it (and turn it on).
@@ -88,7 +90,11 @@ class AvoidedRoads(private val file: File) {
     fun activeSpots(): List<Spot> = roads.filter { it.on }.flatMap { it.spots }
 
     private fun load() {
-        val text = try { if (file.exists()) file.readText() else return } catch (_: IOException) { return }
+        val text = try {
+            if (file.exists()) file.readText() else return
+        } catch (_: IOException) {
+            return
+        }
         try {
             val list = JSONObject(text).optJSONArray("roads") ?: JSONArray()
             roads = (0 until list.length()).mapNotNull { i -> list.optJSONObject(i)?.let(::road) }
@@ -109,14 +115,19 @@ class AvoidedRoads(private val file: File) {
     }
 
     private fun write() {
-        val list = JSONArray(roads.map { road ->
-            JSONObject().put("name", road.name).put("on", road.on)
-                .put("spots", JSONArray(road.spots.map { JSONObject().put("lat", it.lat).put("lng", it.lng) }))
-        })
+        val list = JSONArray(
+            roads.map { road ->
+                JSONObject().put("name", road.name).put("on", road.on)
+                    .put("spots", JSONArray(road.spots.map { JSONObject().put("lat", it.lat).put("lng", it.lng) }))
+            },
+        )
         val text = JSONObject().put("version", 1).put("roads", list).toString(2)
         val temp = File(file.path + ".tmp")
         temp.writeText(text)
-        if (!temp.renameTo(file)) { file.writeText(text); temp.delete() }
+        if (!temp.renameTo(file)) {
+            file.writeText(text)
+            temp.delete()
+        }
     }
 }
 

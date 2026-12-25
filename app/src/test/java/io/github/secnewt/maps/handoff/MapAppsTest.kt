@@ -25,7 +25,10 @@ class MapAppsTest {
             activityInfo = ActivityInfo().apply {
                 packageName = pkg
                 name = "$pkg.Main"
-                applicationInfo = ApplicationInfo().apply { packageName = pkg; nonLocalizedLabel = label }
+                applicationInfo = ApplicationInfo().apply {
+                    packageName = pkg
+                    nonLocalizedLabel = label
+                }
             }
             nonLocalizedLabel = label
         }

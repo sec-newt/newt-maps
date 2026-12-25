@@ -14,7 +14,6 @@ import com.stadiamaps.ferrostar.core.location.NavigationLocationProvider
 import com.stadiamaps.ferrostar.core.location.SimulatedLocationProvider
 import com.stadiamaps.ferrostar.core.location.toUserLocation
 import com.stadiamaps.ferrostar.core.withJsonOptions
-import java.time.Duration
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -33,6 +32,7 @@ import uniffi.ferrostar.WaypointKind
 import uniffi.ferrostar.WellKnownRouteProvider
 import uniffi.ferrostar.stepAdvanceDistanceEntryAndExit
 import uniffi.ferrostar.stepAdvanceDistanceToEndOfStep
+import java.time.Duration
 
 /**
  * Why a route couldn't be found, in words for the card. [roads]: the marked roads may be why,
@@ -54,6 +54,7 @@ class Navigator(context: Context) {
     private val location = NavigationLocationProvider(AndroidLocationProvider(app), simulated)
     private val plainHttp = OkHttpClient.Builder().callTimeout(Duration.ofSeconds(20)).build()
     private val http = plainHttp.toOkHttpClientProvider()
+
     // The speech engine starts only when asked to; without start() every turn is silent.
     // Started now, so it's ready by the first spoken turn (it takes a moment to wake up).
     // Once it's up, turns are spoken as navigation, not music: Ferrostar asks Android to quiet
@@ -96,7 +97,7 @@ class Navigator(context: Context) {
     fun state(options: RouteOptions): StateFlow<NavigationState> = core(options).state
 
     /**
-     * A route from where I am to [lat],[lng]. Throws [RouteProblem] with words for the card
+     * A route from where I am to [lat], [lng]. Throws [RouteProblem] with words for the card
      * when there's no location or the server can't be reached.
      */
     suspend fun route(lat: Double, lng: Double, options: RouteOptions, via: List<Pair<Double, Double>> = emptyList()): Route {
@@ -145,7 +146,7 @@ class Navigator(context: Context) {
     }
 
     /**
-     * The road at [lat],[lng] and its other lanes, to avoid. Null when there's no named road
+     * The road at [lat], [lng] and its other lanes, to avoid. Null when there's no named road
      * there. Throws [RouteProblem] when the route server can't be reached.
      */
     suspend fun roadAt(lat: Double, lng: Double): AvoidedRoad? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -201,6 +202,7 @@ class Navigator(context: Context) {
 /** Kept apart from [Navigator] so it can be tested without Ferrostar's native code. */
 object FixAge {
     private const val MAX_NANOS = 30_000_000_000L
+
     // Some phones' GPS stamps a fix a little ahead of the app's clock; those are new, not old.
     private const val SKEW_NANOS = 2_000_000_000L
 

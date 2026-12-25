@@ -29,10 +29,21 @@ object MapStyle {
     const val ROUTE_SOURCE = "route"
 
     private class Colors(
-        val background: String, val water: String, val park: String, val building: String,
-        val highway: String, val main: String, val street: String, val small: String,
-        val label: String, val halo: String, val placeLabel: String, val place: String, val placeRing: String,
-        val route: String, val saved: String,
+        val background: String,
+        val water: String,
+        val park: String,
+        val building: String,
+        val highway: String,
+        val main: String,
+        val street: String,
+        val small: String,
+        val label: String,
+        val halo: String,
+        val placeLabel: String,
+        val place: String,
+        val placeRing: String,
+        val route: String,
+        val saved: String,
     )
 
     private val Dark = Colors(
@@ -69,14 +80,18 @@ object MapStyle {
             // The route: green (no road is green) over a dark edge, under the street names.
             .put(
                 layer(
-                    "route-edge", "line", source = ROUTE_SOURCE,
+                    "route-edge",
+                    "line",
+                    source = ROUTE_SOURCE,
                     layout = obj("line-cap" to "round", "line-join" to "round"),
                     paint = obj("line-color" to c.halo, "line-width" to zoomed(10 to 8, 18 to 30)),
                 ),
             )
             .put(
                 layer(
-                    "route-line", "line", source = ROUTE_SOURCE,
+                    "route-line",
+                    "line",
+                    source = ROUTE_SOURCE,
                     layout = obj("line-cap" to "round", "line-join" to "round"),
                     paint = obj("line-color" to c.route, "line-width" to zoomed(10 to 5, 18 to 22)),
                 ),
@@ -84,13 +99,21 @@ object MapStyle {
             // Invisible, wide lines along every named road, so a tap near a street finds it.
             .put(
                 layer(
-                    STREET_HIT_LAYER, "line", source = "openmaptiles", sourceLayer = "transportation_name", minZoom = 12.0,
+                    STREET_HIT_LAYER,
+                    "line",
+                    source = "openmaptiles",
+                    sourceLayer = "transportation_name",
+                    minZoom = 12.0,
                     paint = obj("line-color" to c.background, "line-opacity" to 0.01, "line-width" to 28),
                 ),
             )
             .put(
                 layer(
-                    "street-names", "symbol", source = "openmaptiles", sourceLayer = "transportation_name", minZoom = 13.0,
+                    "street-names",
+                    "symbol",
+                    source = "openmaptiles",
+                    sourceLayer = "transportation_name",
+                    minZoom = 13.0,
                     layout = obj(
                         "symbol-placement" to "line",
                         "text-field" to arr("coalesce", arr("get", "name:en"), arr("get", "name")),
@@ -105,14 +128,22 @@ object MapStyle {
             )
             .put(
                 layer(
-                    "house-numbers", "symbol", source = "openmaptiles", sourceLayer = "housenumber", minZoom = 17.5,
+                    "house-numbers",
+                    "symbol",
+                    source = "openmaptiles",
+                    sourceLayer = "housenumber",
+                    minZoom = 17.5,
                     layout = obj("text-field" to arr("get", "housenumber"), "text-font" to arr("Noto Sans Regular"), "text-size" to 14 * s),
                     paint = obj("text-color" to c.label, "text-halo-color" to c.halo, "text-halo-width" to 2),
                 ),
             )
             .put(
                 layer(
-                    "places", "symbol", source = "openmaptiles", sourceLayer = "place", maxZoom = 15.0,
+                    "places",
+                    "symbol",
+                    source = "openmaptiles",
+                    sourceLayer = "place",
+                    maxZoom = 15.0,
                     filter = arr("match", arr("get", "class"), arr("city", "town", "village", "suburb"), true, false),
                     layout = obj(
                         "text-field" to arr("coalesce", arr("get", "name:en"), arr("get", "name")),
@@ -124,13 +155,18 @@ object MapStyle {
             )
             .put(
                 layer(
-                    "saved-dot", "circle", source = SAVED_SOURCE,
+                    "saved-dot",
+                    "circle",
+                    source = SAVED_SOURCE,
                     paint = obj("circle-radius" to 9, "circle-color" to c.saved, "circle-stroke-color" to c.halo, "circle-stroke-width" to 3),
                 ),
             )
             .put(
                 layer(
-                    "saved-names", "symbol", source = SAVED_SOURCE, minZoom = 11.0,
+                    "saved-names",
+                    "symbol",
+                    source = SAVED_SOURCE,
+                    minZoom = 11.0,
                     layout = obj(
                         "text-field" to arr("get", "name"),
                         "text-font" to arr("Noto Sans Bold"),
@@ -143,7 +179,9 @@ object MapStyle {
             )
             .put(
                 layer(
-                    "place-dot", "circle", source = PLACE_SOURCE,
+                    "place-dot",
+                    "circle",
+                    source = PLACE_SOURCE,
                     paint = obj("circle-radius" to 12, "circle-color" to c.place, "circle-stroke-color" to c.placeRing, "circle-stroke-width" to 4),
                 ),
             )
@@ -162,7 +200,10 @@ object MapStyle {
     }
 
     private fun road(id: String, classes: List<String>, color: String, widths: List<Pair<Int, Number>>) = layer(
-        id, "line", source = "openmaptiles", sourceLayer = "transportation",
+        id,
+        "line",
+        source = "openmaptiles",
+        sourceLayer = "transportation",
         filter = arr("match", arr("get", "class"), JSONArray(classes), true, false),
         layout = obj("line-cap" to "round", "line-join" to "round"),
         paint = obj("line-color" to color, "line-width" to zoomed(*widths.toTypedArray())),
@@ -172,11 +213,18 @@ object MapStyle {
         layer(id, "fill", source = "openmaptiles", sourceLayer = sourceLayer, minZoom = minZoom, paint = obj("fill-color" to color))
 
     private fun layer(
-        id: String, type: String, source: String? = null, sourceLayer: String? = null,
-        minZoom: Double? = null, maxZoom: Double? = null, filter: JSONArray? = null,
-        layout: JSONObject? = null, paint: JSONObject? = null,
+        id: String,
+        type: String,
+        source: String? = null,
+        sourceLayer: String? = null,
+        minZoom: Double? = null,
+        maxZoom: Double? = null,
+        filter: JSONArray? = null,
+        layout: JSONObject? = null,
+        paint: JSONObject? = null,
     ) = JSONObject().apply {
-        put("id", id); put("type", type)
+        put("id", id)
+        put("type", type)
         source?.let { put("source", it) }
         sourceLayer?.let { put("source-layer", it) }
         minZoom?.let { put("minzoom", it) }

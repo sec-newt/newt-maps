@@ -1,11 +1,11 @@
 package io.github.secnewt.maps.nav
 
+import uniffi.ferrostar.ManeuverModifier
+import uniffi.ferrostar.ManeuverType
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
-import uniffi.ferrostar.ManeuverModifier
-import uniffi.ferrostar.ManeuverType
 
 /** Distances, times and turns in plain US words. Kept free of Android so it can be tested. */
 object NavText {
@@ -61,10 +61,17 @@ object NavText {
         ManeuverType.ARRIVE -> Turn.ARRIVE
         ManeuverType.MERGE -> Turn.MERGE
         ManeuverType.ROUNDABOUT, ManeuverType.ROTARY, ManeuverType.ROUNDABOUT_TURN,
-        ManeuverType.EXIT_ROUNDABOUT, ManeuverType.EXIT_ROTARY ->
+        ManeuverType.EXIT_ROUNDABOUT, ManeuverType.EXIT_ROTARY,
+        ->
             if (modifier.isLeft()) Turn.ROUNDABOUT_LEFT else Turn.ROUNDABOUT_RIGHT
         ManeuverType.ON_RAMP, ManeuverType.OFF_RAMP ->
-            if (modifier.isLeft()) Turn.RAMP_LEFT else if (modifier.isRight()) Turn.RAMP_RIGHT else byModifier(modifier)
+            if (modifier.isLeft()) {
+                Turn.RAMP_LEFT
+            } else if (modifier.isRight()) {
+                Turn.RAMP_RIGHT
+            } else {
+                byModifier(modifier)
+            }
         ManeuverType.FORK -> if (modifier.isLeft()) Turn.FORK_LEFT else Turn.FORK_RIGHT
         else -> byModifier(modifier)
     }
@@ -90,16 +97,21 @@ object NavText {
      */
     fun valhallaOptions(options: RouteOptions): Map<String, Any> = buildMap {
         put("units", "miles")
-        put("costing_options", mapOf("auto" to buildMap<String, Any> {
-            put("use_tolls", if (options.avoidTolls) 0.0 else 0.5)
-            put("use_highways", if (options.avoidHighways) 0.0 else 1.0)
-            // Valhalla's own switch: distance alone, ignoring speed limits and traffic lights.
-            put("shortest", options.shortest)
-            // Shortest turns off the use_* preferences above, so keep tolls and highways out
-            // outright instead.
-            if (options.shortest && options.avoidTolls) put("exclude_tolls", true)
-            if (options.shortest && options.avoidHighways) put("exclude_highways", true)
-        }))
+        put(
+            "costing_options",
+            mapOf(
+                "auto" to buildMap<String, Any> {
+                    put("use_tolls", if (options.avoidTolls) 0.0 else 0.5)
+                    put("use_highways", if (options.avoidHighways) 0.0 else 1.0)
+                    // Valhalla's own switch: distance alone, ignoring speed limits and traffic lights.
+                    put("shortest", options.shortest)
+                    // Shortest turns off the use_* preferences above, so keep tolls and highways out
+                    // outright instead.
+                    if (options.shortest && options.avoidTolls) put("exclude_tolls", true)
+                    if (options.shortest && options.avoidHighways) put("exclude_highways", true)
+                },
+            ),
+        )
         if (options.avoid.isNotEmpty()) put("exclude_locations", options.avoid.map { mapOf("lat" to it.lat, "lon" to it.lng) })
     }
 }
@@ -109,6 +121,20 @@ data class Sign(val exit: String?, val road: String, val toward: String?)
 
 /** The arrow for the next turn. */
 enum class Turn {
-    STRAIGHT, SLIGHT_LEFT, LEFT, SHARP_LEFT, SLIGHT_RIGHT, RIGHT, SHARP_RIGHT, U_TURN,
-    MERGE, FORK_LEFT, FORK_RIGHT, RAMP_LEFT, RAMP_RIGHT, ROUNDABOUT_LEFT, ROUNDABOUT_RIGHT, ARRIVE,
+    STRAIGHT,
+    SLIGHT_LEFT,
+    LEFT,
+    SHARP_LEFT,
+    SLIGHT_RIGHT,
+    RIGHT,
+    SHARP_RIGHT,
+    U_TURN,
+    MERGE,
+    FORK_LEFT,
+    FORK_RIGHT,
+    RAMP_LEFT,
+    RAMP_RIGHT,
+    ROUNDABOUT_LEFT,
+    ROUNDABOUT_RIGHT,
+    ARRIVE,
 }

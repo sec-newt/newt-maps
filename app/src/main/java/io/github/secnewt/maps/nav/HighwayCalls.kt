@@ -1,13 +1,13 @@
 package io.github.secnewt.maps.nav
 
-import java.util.Locale
-import java.util.UUID
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import uniffi.ferrostar.ManeuverType
 import uniffi.ferrostar.Route
 import uniffi.ferrostar.RouteStep
 import uniffi.ferrostar.SpokenInstruction
+import java.util.Locale
+import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Says what's coming earlier on long stretches, like Google and Apple do. Valhalla's own

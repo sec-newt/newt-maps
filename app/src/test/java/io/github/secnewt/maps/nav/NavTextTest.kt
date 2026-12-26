@@ -1,10 +1,10 @@
 package io.github.secnewt.maps.nav
 
-import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import uniffi.ferrostar.ManeuverModifier
 import uniffi.ferrostar.ManeuverType
+import java.time.LocalTime
 
 class NavTextTest {
 

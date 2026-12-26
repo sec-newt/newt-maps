@@ -2,9 +2,8 @@ package io.github.secnewt.maps.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,6 +17,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -31,6 +31,7 @@ import io.github.secnewt.ui.neonOutline
 sealed interface PickerState {
     data class Working(val message: String) : PickerState
     data class Ready(val place: LinkResult.Place, val apps: List<MapApp>) : PickerState
+
     /** [searchText] + [apps]: offer "Search in <app>" so a failed lookup never does less than handing the text over. */
     data class Failed(
         val why: Why,

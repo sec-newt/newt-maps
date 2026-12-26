@@ -1,6 +1,5 @@
 package io.github.secnewt.maps
 
-import io.github.secnewt.maps.handoff.MapApps
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -24,74 +23,81 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.lifecycle.lifecycleScope
+import com.stadiamaps.ferrostar.core.location.toAndroidLocation
+import io.github.secnewt.maps.handoff.MapApps
 import io.github.secnewt.maps.handoff.geoUri
 import io.github.secnewt.maps.link.LinkResult
+import io.github.secnewt.maps.map.MapController
+import io.github.secnewt.maps.map.NewtMap
+import io.github.secnewt.maps.map.SunTimes
+import io.github.secnewt.maps.nav.AvoidedRoads
+import io.github.secnewt.maps.nav.DrivingNote
+import io.github.secnewt.maps.nav.DrivingService
+import io.github.secnewt.maps.nav.NavGuidance
+import io.github.secnewt.maps.nav.Navigator
+import io.github.secnewt.maps.nav.RouteOptions
+import io.github.secnewt.maps.nav.RouteProblem
+import io.github.secnewt.maps.nav.StopOrder
+import io.github.secnewt.maps.nav.TollChoice
+import io.github.secnewt.maps.saved.HomeShortcut
+import io.github.secnewt.maps.saved.RecentPlaces
 import io.github.secnewt.maps.saved.SavedPlace
 import io.github.secnewt.maps.saved.SavedPlaces
 import io.github.secnewt.maps.search.PhotonSearch
 import io.github.secnewt.maps.search.PlaceSearch
-import java.io.File
 import io.github.secnewt.maps.search.SearchHit
 import io.github.secnewt.maps.search.SearchOutcome
-import io.github.secnewt.maps.map.MapController
-import io.github.secnewt.maps.map.NewtMap
-import io.github.secnewt.maps.nav.AvoidedRoads
-import io.github.secnewt.maps.saved.HomeShortcut
-import io.github.secnewt.maps.saved.RecentPlaces
-import io.github.secnewt.maps.map.SunTimes
-import androidx.compose.runtime.produceState
-import io.github.secnewt.maps.nav.DrivingNote
-import io.github.secnewt.maps.nav.DrivingService
-import io.github.secnewt.maps.nav.NavGuidance
-import io.github.secnewt.maps.nav.RouteOptions
-import io.github.secnewt.maps.nav.Navigator
-import io.github.secnewt.maps.nav.RouteProblem
-import io.github.secnewt.maps.nav.StopOrder
-import io.github.secnewt.maps.nav.TollChoice
-import com.stadiamaps.ferrostar.core.location.toAndroidLocation
-import uniffi.ferrostar.Route
-import io.github.secnewt.maps.ui.HomeScreen
 import io.github.secnewt.maps.ui.AvoidActions
+import io.github.secnewt.maps.ui.HomeScreen
 import io.github.secnewt.maps.ui.MapCard
-import io.github.secnewt.maps.ui.RoadChoice
 import io.github.secnewt.maps.ui.MapScreen
+import io.github.secnewt.maps.ui.RoadChoice
 import io.github.secnewt.maps.ui.linkHostsAllOn
 import io.github.secnewt.ui.NewtTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
+import uniffi.ferrostar.Route
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     private val needsTurningOn = mutableStateOf(true)
     private val controller = MapController()
     private val search by lazy { PlaceSearch() }
+
     // A place handed over by a maps link (PickActivity): show it, or find a route to it.
     private val incoming = mutableStateOf<Incoming?>(null)
     private val saved by lazy { SavedPlaces(File(filesDir, "saved.json")) }
     private val recent by lazy { RecentPlaces(File(filesDir, "recent.json")) }
+
     // Bumped on every change to saved places, so the screen redraws.
     private val savedVersion = mutableStateOf(0)
     private val navigator by lazy { Navigator(this) }
     private val navPrefs by lazy { getSharedPreferences("navigation", MODE_PRIVATE) }
     private val avoided by lazy { AvoidedRoads(File(filesDir, "avoided-roads.json")) }
     private val practice = mutableStateOf(false)
+
     // Set by the Drive home shortcut (long-press the app icon): find the route home.
     private val driveHome = mutableStateOf(false)
+
     // Dark map and screen after sunset, even with the phone set to light (Settings switch).
     private val nightMap = mutableStateOf(true)
+
     // Keeps the driving notification's next turn current, even with the screen off.
     private var tripNote: kotlinx.coroutines.Job? = null
+
     // Set when the trip finishes while the screen isn't drawing; the map shows "You've arrived" next time it is.
     private val arrivedAway = mutableStateOf(false)
 
@@ -134,12 +140,21 @@ class MainActivity : ComponentActivity() {
                         onTurnOn = { startActivity(Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, Uri.parse("package:$packageName"))) },
                         onBack = { showSettings = false },
                         practice = practice.value,
-                        onPractice = { on -> practice.value = on; navPrefs.edit().putBoolean("practice", on).apply() },
+                        onPractice = { on ->
+                            practice.value = on
+                            navPrefs.edit().putBoolean("practice", on).apply()
+                        },
                         nightMap = nightMap.value,
-                        onNightMap = { on -> nightMap.value = on; navPrefs.edit().putBoolean("night_map", on).apply() },
+                        onNightMap = { on ->
+                            nightMap.value = on
+                            navPrefs.edit().putBoolean("night_map", on).apply()
+                        },
                         mapApp = remember { MapApps(this@MainActivity).installed().firstOrNull()?.label },
                         home = savedVersion.value.let { saved.home?.let { listOfNotNull(it.name, it.address).joinToString(", ") } },
-                        onClearHome = { saved.clearHome(); savedChanged() },
+                        onClearHome = {
+                            saved.clearHome()
+                            savedChanged()
+                        },
                     )
                 } else {
                     Map(dark, onSettings = { showSettings = true })
@@ -259,7 +274,10 @@ class MainActivity : ComponentActivity() {
         }
         val stopDriving = {
             endTripNote()
-            if (addingStop) { searchJob?.cancel(); searching = false }
+            if (addingStop) {
+                searchJob?.cancel()
+                searching = false
+            }
             addingStop = false
             // A stop still being looked up mustn't restart the trip after it ends.
             routeJob?.cancel()
@@ -355,10 +373,16 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (driving && addingStop) BackHandler { backToTrip() }
-        if (route != null && !driving) BackHandler { route = null; controller.clearRoute() }
+        if (route != null && !driving) {
+            BackHandler {
+                route = null
+                controller.clearRoute()
+            }
+        }
         if (card != null) BackHandler { closeOrCancel() }
         MapScreen(
-            map = { NewtMap(controller, dark, startPosition(), onLongPress = { lat, lng ->
+            map = {
+                NewtMap(controller, dark, startPosition(), onLongPress = { lat, lng ->
                     if (driving) return@NewtMap
                     val looking = MapCard.Note("Looking up the road there…")
                     card = looking
@@ -380,7 +404,8 @@ class MainActivity : ComponentActivity() {
                     } else {
                         tapped
                     }
-                }, modifier = Modifier.fillMaxSize()) },
+                }, modifier = Modifier.fillMaxSize())
+            },
             card = card,
             searching = searching,
             onSearch = { text ->
@@ -399,11 +424,17 @@ class MainActivity : ComponentActivity() {
                     val hits = mine + theirs
                     when {
                         hits.size == 1 && shortened == null -> pick(hits.single())
-                        hits.isNotEmpty() -> MapCard.Results(text, hits, shortened).let { results = it; showResults(it) }
+                        hits.isNotEmpty() -> MapCard.Results(text, hits, shortened).let {
+                            results = it
+                            showResults(it)
+                        }
                         outcome == SearchOutcome.NoInternet -> card = MapCard.Note("Can't reach the search server. Check your connection (and Tailscale, if it handles DNS).")
                         outcome == SearchOutcome.TimedOut -> card = MapCard.Note("The search server took too long to answer. Try again.")
                         outcome == SearchOutcome.ServerProblem -> card = MapCard.Note("The search server isn't answering. Try again in a minute.")
-                        else -> { card = MapCard.Note("Couldn't find \"$text\"."); controller.clearPlace() }
+                        else -> {
+                            card = MapCard.Note("Couldn't find \"$text\".")
+                            controller.clearPlace()
+                        }
                     }
                 }
             },
@@ -445,7 +476,14 @@ class MainActivity : ComponentActivity() {
                 scope.launch(Dispatchers.IO) { recent.clear() }
                 // The list changes; the map stays where it is.
                 (card as? MapCard.Results)?.let { list ->
-                    if (list.hits.isEmpty()) closeCard() else list.copy(recent = emptyList()).let { results = it; card = it }
+                    if (list.hits.isEmpty()) {
+                        closeCard()
+                    } else {
+                        list.copy(recent = emptyList()).let {
+                            results = it
+                            card = it
+                        }
+                    }
                 }
             },
             onZoomIn = { controller.zoomBy(1.0) },
@@ -487,7 +525,12 @@ class MainActivity : ComponentActivity() {
             },
             following = controller.following.value,
             onRecenter = { controller.recenter() },
-            onAddStop = { addingStop = true; card = null; results = null; controller.stopFollowing() },
+            onAddStop = {
+                addingStop = true
+                card = null
+                results = null
+                controller.stopFollowing()
+            },
             addingStop = addingStop && driving,
             onBackToTrip = backToTrip,
             onStopHere = { stop ->
@@ -553,9 +596,19 @@ class MainActivity : ComponentActivity() {
                     reroute()
                 },
                 onSetRoad = { name, on ->
-                    if (avoided.setOn(name, on)) { roadsVersion++; reroute() } else { roadsListOpen = false; card = tooMany }
+                    if (avoided.setOn(name, on)) {
+                        roadsVersion++
+                        reroute()
+                    } else {
+                        roadsListOpen = false
+                        card = tooMany
+                    }
                 },
-                onRemoveRoad = { name -> avoided.remove(name); roadsVersion++; reroute() },
+                onRemoveRoad = { name ->
+                    avoided.remove(name)
+                    roadsVersion++
+                    reroute()
+                },
             ),
             onAvoidRoad = { ask ->
                 if (!avoided.add(ask.road)) {
@@ -570,9 +623,15 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             },
-            onClosePreview = { route = null; controller.clearRoute() },
+            onClosePreview = {
+                route = null
+                controller.clearRoute()
+            },
             guidance = guidance,
-            onMute = { muted = !muted; navigator.setMuted(muted) },
+            onMute = {
+                muted = !muted
+                navigator.setMuted(muted)
+            },
             onStop = stopDriving,
         )
     }
@@ -621,8 +680,9 @@ class MainActivity : ComponentActivity() {
                 .map { state -> if (NavGuidance.arrived(state)) null else NavGuidance.from(state, muted = false, practice = practiceTrip)?.let(DrivingNote::from) }
                 .distinctUntilChanged()
                 .collect { note ->
-                    if (note != null) DrivingService.update(this@MainActivity, note)
-                    else if (NavGuidance.arrived(navigator.state(options).value)) {
+                    if (note != null) {
+                        DrivingService.update(this@MainActivity, note)
+                    } else if (NavGuidance.arrived(navigator.state(options).value)) {
                         // Arrived, maybe with the screen off: end the trip here, so location
                         // stops now rather than when the app is next opened.
                         endTripNote()
@@ -664,9 +724,11 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_LAT = "lat"
         const val EXTRA_LNG = "lng"
         const val EXTRA_ZOOM = "zoom"
+
         /** With [EXTRA_LAT]/[EXTRA_LNG]: open on this place's card. */
         const val EXTRA_NAME = "name"
         const val EXTRA_ADDRESS = "address"
+
         /** With [EXTRA_NAME]: and find a route to it. */
         const val EXTRA_DIRECTIONS = "directions"
     }

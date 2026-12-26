@@ -3,9 +3,9 @@ package io.github.secnewt.maps.nav
 import com.stadiamaps.ferrostar.core.NavigationState
 import io.github.secnewt.maps.ui.Guidance
 import io.github.secnewt.maps.ui.RoutePreview
-import java.time.LocalTime
 import uniffi.ferrostar.Route
 import uniffi.ferrostar.TripState
+import java.time.LocalTime
 
 /** Ferrostar's trip state, turned into what the screen shows. */
 object NavGuidance {

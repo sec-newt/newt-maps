@@ -13,6 +13,13 @@ updates:
       interval: weekly
     cooldown:
       exclude: ["io.github.secnewt*"]
+    # Kotlin stays on 2.4 for now: CodeQL, a required check, can't scan Kotlin 2.5 yet, so
+    # those updates can only fail. Remove this rule once CodeQL supports Kotlin 2.5.
+    ignore:
+      - dependency-name: "org.jetbrains.kotlin.plugin.*"
+        versions: ["[2.5,)"]
+      - dependency-name: "org.jetbrains.kotlin:*"
+        versions: ["[2.5,)"]
     groups:
       gradle-dependencies:
         patterns: ["*"]

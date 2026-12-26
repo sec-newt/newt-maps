@@ -1,32 +1,32 @@
 package io.github.secnewt.maps.ui
 
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import io.github.secnewt.maps.search.SearchHit
 import io.github.secnewt.test.newtScreenshot
 import io.github.secnewt.ui.NewtTheme
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -101,8 +101,11 @@ class MapScreenTest {
     )
 
     @Test fun resultsDark() = composeRule.newtScreenshot("search-results-dark", dark = true) { Screen(results) }
+
     @Test fun resultsLight() = composeRule.newtScreenshot("search-results-light", dark = false) { Screen(results.copy(query = "Alamo Drafthouse Lake Highlands", shortenedTo = "Alamo Drafthouse")) }
+
     @Test fun resultsLargeText() = composeRule.newtScreenshot("search-results-200pct", dark = true, fontScale = 2f) { Screen(results) }
+
     @Test fun pickedPlaceWithAddress() = composeRule.newtScreenshot("map-place-address-dark", dark = true) { Screen(place.copy(name = "El Fenix", address = "255 Casa Linda Plaza, Dallas")) }
 
     @Test
@@ -120,17 +123,24 @@ class MapScreenTest {
     }
 
     @Test fun savedPlaceDark() = composeRule.newtScreenshot("map-place-saved-dark", dark = true) { Screen(place.copy(name = "Fish place", address = "The Catch"), placeSaved = true) }
+
     @Test fun homeLight() = composeRule.newtScreenshot("map-place-home-light", dark = false) { Screen(place.copy(name = "Home", address = "1234 Main St"), placeIsHome = true) }
+
     @Test fun savedPlaceLargeText() = composeRule.newtScreenshot("map-place-saved-200pct", dark = true, fontScale = 2f) { Screen(place, placeSaved = true) }
+
     @Test fun savedInResultsDark() = composeRule.newtScreenshot("search-results-saved-dark", dark = true) {
         Screen(MapCard.Results("", listOf(SearchHit("Home", "1234 Main St", 32.91, -96.64, 0.0, saved = true), SearchHit("Mom's", "", 32.8, -96.7, 9.1, saved = true)), title = "Saved places"))
     }
 
     private val withRecent = MapCard.Results(
-        "", listOf(SearchHit("Home", "1234 Main St", 32.91, -96.64, 0.0, saved = true)), title = "Saved places",
+        "",
+        listOf(SearchHit("Home", "1234 Main St", 32.91, -96.64, 0.0, saved = true)),
+        title = "Saved places",
         recent = listOf(SearchHit("Taco place", "100 Elm St", 32.90, -96.60, 2.4), SearchHit("Example Hardware", "", 32.95, -96.65, 3.1)),
     )
+
     @Test fun recentDark() = composeRule.newtScreenshot("search-recent-dark", dark = true) { Screen(withRecent) }
+
     @Test fun recentLargeText() = composeRule.newtScreenshot("search-recent-200pct", dark = true, fontScale = 2f) { Screen(withRecent) }
 
     @Test fun recentCanBeClearedFromItsMenu() {
@@ -227,12 +237,20 @@ class MapScreenTest {
     }
 
     @Test fun previewDark() = composeRule.newtScreenshot("route-preview-dark", dark = true) { Screen(null, preview = preview) }
+
     @Test fun previewLargeText() = composeRule.newtScreenshot("route-preview-200pct", dark = false, fontScale = 2f) { Screen(null, preview = preview.copy(practice = true)) }
+
     @Test fun drivingDark() = composeRule.newtScreenshot("driving-dark", dark = true) { Screen(null, guidance = guidance) }
+
     @Test fun drivingLight() = composeRule.newtScreenshot("driving-light", dark = false) { Screen(null, guidance = guidance.copy(muted = true, then = null)) }
     private val exitGuidance = guidance.copy(
-        turn = io.github.secnewt.maps.nav.Turn.RAMP_RIGHT, distance = "5.4 mi", road = "I 30 West", exit = "Exit 45",
-        toward = "Fort Worth, Waco", spoken = "Take exit 45 on the right onto I 30 West toward Fort Worth, Waco.", then = null,
+        turn = io.github.secnewt.maps.nav.Turn.RAMP_RIGHT,
+        distance = "5.4 mi",
+        road = "I 30 West",
+        exit = "Exit 45",
+        toward = "Fort Worth, Waco",
+        spoken = "Take exit 45 on the right onto I 30 West toward Fort Worth, Waco.",
+        then = null,
     )
     private val laneGuidance = exitGuidance.copy(
         distance = "0.2 mi",
@@ -240,15 +258,23 @@ class MapScreenTest {
             List(2) { io.github.secnewt.maps.nav.LaneArrow(io.github.secnewt.maps.nav.Turn.SLIGHT_RIGHT, true) },
         laneWords = "Use the right 2 lanes",
     )
+
     @Test fun drivingLanesDark() = composeRule.newtScreenshot("driving-lanes-dark", dark = true) { Screen(null, guidance = laneGuidance) }
+
     @Test fun drivingLanesLight() = composeRule.newtScreenshot("driving-lanes-light", dark = false) { Screen(null, guidance = laneGuidance) }
+
     @Test fun drivingLanesLargeText() = composeRule.newtScreenshot("driving-lanes-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = laneGuidance) }
+
     @Test fun drivingExitDark() = composeRule.newtScreenshot("driving-exit-dark", dark = true) { Screen(null, guidance = exitGuidance) }
+
     @Test fun drivingExitLight() = composeRule.newtScreenshot("driving-exit-light", dark = false) { Screen(null, guidance = exitGuidance) }
+
     @Test fun drivingExitLargeText() = composeRule.newtScreenshot("driving-exit-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = exitGuidance) }
+
     @Test fun addingStopDark() = composeRule.newtScreenshot("driving-add-stop-dark", dark = true) {
         Screen(place.copy(name = "Example Gas", address = "200 Elm St"), guidance = guidance, addingStop = true)
     }
+
     @Test fun addingStopLargeText() = composeRule.newtScreenshot("driving-add-stop-200pct", dark = true, fontScale = 2f) {
         Screen(place.copy(name = "Example Gas", address = "200 Elm St"), guidance = guidance, addingStop = true)
     }
@@ -259,7 +285,10 @@ class MapScreenTest {
         var adding by mutableStateOf(false)
         composeRule.setContent {
             NewtTheme(darkTheme = true) {
-                Screen(if (adding) place else null, guidance = guidance, addingStop = adding, onAddStop = { asked = true; adding = true }, onStopHere = { added = it })
+                Screen(if (adding) place else null, guidance = guidance, addingStop = adding, onAddStop = {
+                    asked = true
+                    adding = true
+                }, onStopHere = { added = it })
             }
         }
         composeRule.onNodeWithContentDescription("Add a stop").performClick()
@@ -278,14 +307,18 @@ class MapScreenTest {
     }
 
     @Test fun drivingLargeText() = composeRule.newtScreenshot("driving-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = guidance.copy(rerouting = true)) }
+
     @Test fun drivingSpeedDark() = composeRule.newtScreenshot("driving-speed-dark", dark = true) { Screen(null, guidance = guidance.copy(speed = 38, speedLimit = 40)) }
+
     @Test fun drivingSpeedOverLight() = composeRule.newtScreenshot("driving-speed-over-light", dark = false) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40)) }
+
     @Test fun drivingSpeedLargeText() = composeRule.newtScreenshot("driving-speed-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40), following = false) }
 
     @Test fun drivingSpeed130Percent() = composeRule.newtScreenshot("driving-speed-130pct", dark = true, fontScale = 1.3f) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40), following = false) }
 
     /** Phone (Pixel 7 size) sideways at 200%: the speed, Re-center, Voice and End all still on screen. */
-    @Test @org.robolectric.annotation.Config(qualifiers = "w915dp-h412dp-land")
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w915dp-h412dp-land")
     fun drivingSpeedSidewaysLargeText() {
         composeRule.newtScreenshot("driving-speed-sideways-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = guidance.copy(speed = 47, speedLimit = 40), following = false) }
         composeRule.onNodeWithContentDescription("Going 47 miles an hour, speed limit 40, over the limit").assertIsDisplayed()
@@ -307,6 +340,7 @@ class MapScreenTest {
     @Test fun previewAvoidingLargeText() = composeRule.newtScreenshot("route-preview-avoiding-200pct", dark = true, fontScale = 2f) {
         Screen(null, preview = preview.copy(avoidHighways = true), avoid = AvoidActions(roads = roads))
     }
+
     @Test fun avoidRoadCardLargeText() = composeRule.newtScreenshot("avoid-road-200pct", dark = true, fontScale = 2f) { Screen(avoidCard) }
 
     @Test
@@ -391,11 +425,17 @@ class MapScreenTest {
     }
 
     @Test fun plainDark() = composeRule.newtScreenshot("map-plain-dark", dark = true) { Screen(null) }
+
     @Test fun streetDark() = composeRule.newtScreenshot("map-street-dark", dark = true) { Screen(street) }
+
     @Test fun streetLight() = composeRule.newtScreenshot("map-street-light", dark = false) { Screen(MapCard.Street("Broadway Boulevard", "Main road", "TX 78")) }
+
     @Test fun streetLargeText() = composeRule.newtScreenshot("map-street-200pct", dark = true, fontScale = 2f) { Screen(street) }
+
     @Test fun placeDark() = composeRule.newtScreenshot("map-place-dark", dark = true) { Screen(place) }
+
     @Test fun placeLargeText() = composeRule.newtScreenshot("map-place-200pct", dark = false, fontScale = 2f) { Screen(place) }
+
     @Test fun noteDark() = composeRule.newtScreenshot("map-note-dark", dark = true) { Screen(MapCard.Note("Couldn't find \"zzqx\".")) }
 
     @Test
@@ -424,7 +464,9 @@ class MapScreenTest {
     }
 
     @Test fun drivingRecenterDark() = composeRule.newtScreenshot("driving-recenter-dark", dark = true) { Screen(null, guidance = guidance, following = false) }
+
     @Test fun drivingRecenterLargeText() = composeRule.newtScreenshot("driving-recenter-200pct", dark = true, fontScale = 2f) { Screen(null, guidance = guidance, following = false) }
+
     @Test
     fun routeOptionsListsEveryChoice() {
         composeRule.setContent { NewtTheme(darkTheme = true) { Screen(null, preview = preview, avoid = AvoidActions(roads = roads, tolls = true, listOpen = true)) } }
@@ -438,7 +480,13 @@ class MapScreenTest {
         composeRule.setContent {
             var following by remember { mutableStateOf(true) }
             NewtTheme(darkTheme = true) {
-                Screen(null, guidance = guidance, following = following, onOverview = { overview = true; following = false }, onRecenter = { recenter = true; following = true })
+                Screen(null, guidance = guidance, following = following, onOverview = {
+                    overview = true
+                    following = false
+                }, onRecenter = {
+                    recenter = true
+                    following = true
+                })
             }
         }
         composeRule.onNodeWithText("Overview").performClick()

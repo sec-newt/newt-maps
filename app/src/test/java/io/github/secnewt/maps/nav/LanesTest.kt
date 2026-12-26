@@ -60,7 +60,10 @@ class LanesTest {
 
     // Five lanes; only the right one goes to exit 12, as Valhalla sends it 400 m out.
     private val exitStep = step(
-        "Example Freeway", 8781.0, ManeuverType.OFF_RAMP, ManeuverModifier.SLIGHT_RIGHT,
+        "Example Freeway",
+        8781.0,
+        ManeuverType.OFF_RAMP,
+        ManeuverModifier.SLIGHT_RIGHT,
         calls = listOf(
             3218.0 to "In 2 miles, take exit 12 on the right.",
             952.0 to "In 1 mile, Take exit 12 on the right.",
@@ -70,7 +73,10 @@ class LanesTest {
         val lanes = List(4) { LaneInfo(false, listOf("straight"), null) } + LaneInfo(true, listOf("slight right"), "slight right")
         s.copy(
             visualInstructions = s.visualInstructions + VisualInstruction(
-                s.visualInstructions[0].primaryContent, null, VisualInstructionContent("", null, null, null, lanes, emptyList()), 400.0,
+                s.visualInstructions[0].primaryContent,
+                null,
+                VisualInstructionContent("", null, null, null, lanes, emptyList()),
+                400.0,
             ),
         )
     }

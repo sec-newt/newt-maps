@@ -19,7 +19,7 @@ class PlaceSearchTest {
     /** Answers by server: Photon search, Photon reverse, Census. */
     private class Servers(
         val photon: (String) -> String = { EMPTY },
-        val reverse: () -> String = { feature(null, 32.91, -96.64, city = "Garland", state = "Texas") .let { collection(it) } },
+        val reverse: () -> String = { feature(null, 32.91, -96.64, city = "Garland", state = "Texas").let { collection(it) } },
         val census: (String) -> String = { censusAnswer() },
     ) : Transport {
         val asked = mutableListOf<String>()

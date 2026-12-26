@@ -18,7 +18,9 @@ class RecentPlaces(private val file: File, private val max: Int = MAX) {
     @Volatile var places: List<SavedPlace> = emptyList()
         private set
 
-    init { load() }
+    init {
+        load()
+    }
 
     /**
      * Put [place] at the top; the same place picked again moves up instead of showing twice.
@@ -37,14 +39,20 @@ class RecentPlaces(private val file: File, private val max: Int = MAX) {
     private fun near(place: SavedPlace, lat: Double, lng: Double) = PhotonSearch.miles(place.lat, place.lng, lat, lng) < SAME_PLACE_MILES
 
     private fun load() {
-        val text = try { if (file.exists()) file.readText() else return } catch (_: IOException) { return }
+        val text = try {
+            if (file.exists()) file.readText() else return
+        } catch (_: IOException) {
+            return
+        }
         try {
             val list = JSONObject(text).optJSONArray("places") ?: JSONArray()
             places = (0 until list.length()).mapNotNull { i ->
                 list.optJSONObject(i)?.let { json ->
                     try {
                         SavedPlace(json.getString("name"), json.getDouble("lat"), json.getDouble("lng"), json.optString("address").ifEmpty { null })
-                    } catch (_: JSONException) { null }
+                    } catch (_: JSONException) {
+                        null
+                    }
                 }
             }.take(max)
         } catch (_: JSONException) {
@@ -64,7 +72,10 @@ class RecentPlaces(private val file: File, private val max: Int = MAX) {
         val json = JSONObject().put("version", 1).put("places", list).toString(2)
         val temp = File(file.path + ".tmp")
         temp.writeText(json)
-        if (!temp.renameTo(file)) { file.writeText(json); temp.delete() }
+        if (!temp.renameTo(file)) {
+            file.writeText(json)
+            temp.delete()
+        }
     }
 
     companion object {

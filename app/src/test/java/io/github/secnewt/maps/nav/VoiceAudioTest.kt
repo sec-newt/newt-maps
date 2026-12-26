@@ -1,11 +1,11 @@
 package io.github.secnewt.maps.nav
 
 import android.media.AudioAttributes
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
-import androidx.test.ext.junit.runners.AndroidJUnit4
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])

@@ -85,7 +85,8 @@ class DrivingService : Service() {
         private fun notification(context: Context, words: DrivingNote): Notification {
             // Tapping it brings the trip back on screen, as it was.
             val open = PendingIntent.getActivity(
-                context, 0,
+                context,
+                0,
                 Intent(context, MainActivity::class.java)
                     .setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),

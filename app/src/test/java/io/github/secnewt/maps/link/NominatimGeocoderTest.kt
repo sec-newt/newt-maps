@@ -17,7 +17,10 @@ class NominatimGeocoderTest {
 
     private class FakeTransport(private val answer: (String) -> String) : Transport {
         val asked = mutableListOf<String>()
-        override fun get(url: String): String { asked += url; return answer(url) }
+        override fun get(url: String): String {
+            asked += url
+            return answer(url)
+        }
     }
 
     private fun query(url: String) = URLDecoder.decode(url.substringAfter("q=").substringBefore('&'), Charsets.UTF_8)

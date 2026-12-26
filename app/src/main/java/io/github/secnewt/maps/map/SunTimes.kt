@@ -12,7 +12,7 @@ import kotlin.math.sin
  */
 object SunTimes {
 
-    /** The sun's height above the horizon, in degrees, at [lat],[lng] at [time]. Good to about a degree. */
+    /** The sun's height above the horizon, in degrees, at [lat], [lng] at [time]. Good to about a degree. */
     fun elevation(lat: Double, lng: Double, time: Instant): Double {
         // Days since noon on 1 January 2000 (UTC), then the usual low-precision sun position.
         val d = time.toEpochMilli() / 86_400_000.0 + 2_440_587.5 - 2_451_545.0

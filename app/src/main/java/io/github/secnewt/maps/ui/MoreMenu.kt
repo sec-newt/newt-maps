@@ -31,7 +31,10 @@ internal fun MoreMenu(description: String, items: List<Pair<String, () -> Unit>>
             items.forEach { (label, action) ->
                 DropdownMenuItem(
                     text = { Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
-                    onClick = { open = false; action() },
+                    onClick = {
+                        open = false
+                        action()
+                    },
                     modifier = Modifier.heightIn(min = 56.dp),
                 )
             }

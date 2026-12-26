@@ -10,8 +10,8 @@ import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import io.github.secnewt.maps.link.LinkResult
 import io.github.secnewt.maps.link.LinkReader
+import io.github.secnewt.maps.link.LinkResult
 import io.github.secnewt.maps.link.ShortLinkResolver
 import kotlin.math.abs
 
@@ -51,9 +51,13 @@ class GoogleLookup(private val context: Context) {
             // else is stopped before it loads, so no other site's page runs in the lookup.
             override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean =
                 !allowsNavigation(request.url.toString())
+
             // A form sent with POST skips the check above; stop such a page as it starts.
             override fun onPageStarted(v: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                if (!allowsNavigation(url)) { v.stopLoading(); finish(null) }
+                if (!allowsNavigation(url)) {
+                    v.stopLoading()
+                    finish(null)
+                }
             }
             override fun doUpdateVisitedHistory(v: WebView, url: String, isReload: Boolean) = check(url)
             override fun onPageFinished(v: WebView, url: String) = check(url)
@@ -66,7 +70,10 @@ class GoogleLookup(private val context: Context) {
 
     fun cancel() {
         main.removeCallbacksAndMessages(null)
-        webView?.apply { stopLoading(); destroy() }
+        webView?.apply {
+            stopLoading()
+            destroy()
+        }
         webView = null
         done = null
         CookieManager.getInstance().removeAllCookies(null)
@@ -103,6 +110,7 @@ class GoogleLookup(private val context: Context) {
 
     companion object {
         const val TIMEOUT_MS = 20_000L
+
         /**
          * A web link on one of Google's map hosts, the same ones the short-link reader trusts
          * ([ShortLinkResolver.GOOGLE]). A look-alike such as "notgoogle.com" or
@@ -110,7 +118,11 @@ class GoogleLookup(private val context: Context) {
          * (sites.google.com), so the lookup never starts on their page.
          */
         fun isGoogleLink(link: String): Boolean {
-            val uri = try { java.net.URI(link) } catch (_: java.net.URISyntaxException) { return false }
+            val uri = try {
+                java.net.URI(link)
+            } catch (_: java.net.URISyntaxException) {
+                return false
+            }
             if (uri.scheme?.lowercase() !in setOf("http", "https")) return false
             val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
             return host in ShortLinkResolver.GOOGLE

@@ -27,10 +27,12 @@ class ShortLinkResolverTest {
 
     @Test fun googleChainStopsBeforeFullPage() {
         val full = "https://www.google.com/maps/place/X/@32.9,-96.6,17z"
-        val web = FakeWeb(mapOf(
-            "https://goo.gl/maps/a" to Hop(302, "https://maps.app.goo.gl/b"),
-            "https://maps.app.goo.gl/b" to Hop(302, full),
-        ))
+        val web = FakeWeb(
+            mapOf(
+                "https://goo.gl/maps/a" to Hop(302, "https://maps.app.goo.gl/b"),
+                "https://maps.app.goo.gl/b" to Hop(302, full),
+            ),
+        )
         assertEquals(To(full), ShortLinkResolver(web).resolve("https://goo.gl/maps/a"))
         assertEquals(2, web.asked.size)
     }

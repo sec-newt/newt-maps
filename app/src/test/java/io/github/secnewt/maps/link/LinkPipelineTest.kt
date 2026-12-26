@@ -11,7 +11,10 @@ class LinkPipelineTest {
 
     private class FakeGeocoder(private val answer: GeoResult) : Geocoder {
         val asked = mutableListOf<String>()
-        override fun find(text: String): GeoResult { asked += text; return answer }
+        override fun find(text: String): GeoResult {
+            asked += text
+            return answer
+        }
     }
 
     @Test fun coordinatesNeedNoNetwork() {

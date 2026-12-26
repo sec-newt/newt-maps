@@ -30,7 +30,11 @@ class SavedPlacesTest {
     }
 
     @Test fun keepsEverythingAfterARestart() {
-        SavedPlaces(file).apply { save(catch); save(moms); setHome(house) }
+        SavedPlaces(file).apply {
+            save(catch)
+            save(moms)
+            setHome(house)
+        }
         val again = SavedPlaces(file)
         assertEquals(listOf(catch, moms), again.places)
         assertEquals(house, again.home)
@@ -50,7 +54,10 @@ class SavedPlacesTest {
     }
 
     @Test fun renameAndRemove() {
-        val saved = SavedPlaces(file).apply { save(catch); save(moms) }
+        val saved = SavedPlaces(file).apply {
+            save(catch)
+            save(moms)
+        }
         saved.rename(catch, "  Fish  ")
         assertEquals("Fish", SavedPlaces(file).places.first().name)
         saved.remove(saved.places.first())
@@ -73,7 +80,10 @@ class SavedPlacesTest {
     }
 
     @Test fun matchingIgnoresCaseAndApostrophes() {
-        val saved = SavedPlaces(file).apply { save(catch); save(moms) }
+        val saved = SavedPlaces(file).apply {
+            save(catch)
+            save(moms)
+        }
         assertEquals(listOf(moms), saved.matching("moms"))
         assertEquals(listOf(catch), saved.matching("CATCH"))
         assertEquals(listOf(catch), saved.matching("broadway garland")) // the address counts too

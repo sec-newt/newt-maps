@@ -1,11 +1,11 @@
 package io.github.secnewt.maps.nav
 
-import java.util.UUID
 import uniffi.ferrostar.ManeuverModifier
 import uniffi.ferrostar.ManeuverType
 import uniffi.ferrostar.Route
 import uniffi.ferrostar.RouteStep
 import uniffi.ferrostar.SpokenInstruction
+import java.util.UUID
 
 /**
  * Says early which side the destination is on. Valhalla only says "Your destination is on

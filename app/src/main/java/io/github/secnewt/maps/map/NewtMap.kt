@@ -29,7 +29,10 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Point
 
 /** Moves the map from outside it: zoom buttons, "where am I", a found place. */
-class MapController {
+class MapController(
+    /** How much bigger than usual to draw the "you are here" dot and arrow. */
+    private val puckScale: Float = 1f,
+) {
     internal var map: MapLibreMap? = null
     internal var style: Style? = null
 
@@ -187,6 +190,15 @@ class MapController {
         map?.animateCamera(CameraUpdateFactory.bearingTo(0.0), 400)
     }
 
+    /** A new look starts empty: put the saved places, the found place and the route back on it. */
+    internal fun styleLoaded(style: Style) {
+        this.style = style
+        showSaved(saved)
+        place?.let { style.getSourceAs<GeoJsonSource>(MapStyle.PLACE_SOURCE)?.setGeoJson(it) }
+        // The route too: sunset, dark mode or a text size change can come mid-drive.
+        redrawRoute()
+    }
+
     /** Put the route back after the map's look changes; the new look starts empty. */
     internal fun redrawRoute() {
         if (routePoints.size >= 2) drawRoute(routePoints)
@@ -203,6 +215,8 @@ class MapController {
         .bearingTintColor(color)
         .accuracyColor(color)
         .accuracyAlpha(0.15f)
+        .minZoomIconScale(0.6f * puckScale)
+        .maxZoomIconScale(puckScale)
         .build()
 
     fun clearPlace() {
@@ -335,11 +349,7 @@ fun NewtMap(
         mapView.getMapAsync { map ->
             android.util.Log.i("NewtMap", "setting style dark=$dark scale=$textScale")
             map.setStyle(Style.Builder().fromJson(MapStyle.json(dark, textScale))) { style ->
-                controller.style = style
-                controller.showSaved(controller.saved)
-                controller.place?.let { style.getSourceAs<GeoJsonSource>(MapStyle.PLACE_SOURCE)?.setGeoJson(it) }
-                // The route too: sunset, dark mode or a text size change can come mid-drive.
-                controller.redrawRoute()
+                controller.styleLoaded(style)
             }
         }
     }

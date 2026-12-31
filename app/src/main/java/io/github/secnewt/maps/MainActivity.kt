@@ -36,6 +36,7 @@ import io.github.secnewt.maps.handoff.MapApps
 import io.github.secnewt.maps.handoff.geoUri
 import io.github.secnewt.maps.link.LinkResult
 import io.github.secnewt.maps.map.MapController
+import io.github.secnewt.maps.map.MapStyle
 import io.github.secnewt.maps.map.NewtMap
 import io.github.secnewt.maps.map.SunTimes
 import io.github.secnewt.maps.nav.AvoidedRoads
@@ -644,7 +645,7 @@ class MainActivity : ComponentActivity() {
         val lat = intent.getDoubleExtra(EXTRA_LAT, Double.NaN)
         val lng = intent.getDoubleExtra(EXTRA_LNG, Double.NaN)
         val zoom = intent.getDoubleExtra(EXTRA_ZOOM, 13.0)
-        val at = if (lat.isNaN() || lng.isNaN()) LatLng(32.9126, -96.6389) else LatLng(lat, lng)
+        val at = if (lat.isNaN() || lng.isNaN()) MapStyle.START else LatLng(lat, lng)
         return CameraPosition.Builder().target(at).zoom(zoom).build()
     }
 

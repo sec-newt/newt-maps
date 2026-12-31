@@ -84,6 +84,13 @@ still uses a short toll stretch when there's no sensible way around one.
 
 **One-time setup:** Android won't let a third-party app take google.com or apple.com links
 by itself. Open Newt Maps → **Turn on link opening** → Add links → turn on every link.
+- **On the car's screen (first step: the map only):** shows the map on the car through
+  [Gearslip](https://github.com/twinksoftware/Gearslip), a free stand-in for Android Auto. With
+  both installed, Newt Maps is in Gearslip's app list; **Car preview** in Gearslip shows it
+  without a car. It has zoom, moving the map (by touch or the car's knob), your saved places and
+  **Where am I**. Tap Where am I on the phone once first, to allow location. Directions don't show
+  on the car yet. Google's own Android Auto hides apps that didn't come from the Play Store, so it
+  doesn't list Newt Maps.
 - **Dark after sunset:** the map and its buttons go dark at night, even with the phone set to
   light, and back to light in the morning. Sunset is worked out on the phone from the date and
   where the map is; nothing is looked up. Turn it off in Settings → Driving → Dark after sunset.

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Gearslip's signing certificate (SHA-256) and package name, from its docs/BUILDING_APPS.md
+         and checked against the released APK. A copy signed with any other key is turned away. -->
+    <string-array name="car_hosts" translatable="false">
+        <item>4cc56ebdd13a54d260eca9b7e2b2ae6b30e2f225bfda8f508f0709edf084948b,app.seb3thehacker.gearslip</item>
+    </string-array>
+</resources>

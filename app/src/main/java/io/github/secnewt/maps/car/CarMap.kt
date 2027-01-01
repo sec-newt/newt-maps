@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.location.Location
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -23,20 +24,30 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.coroutineScope
+import com.stadiamaps.ferrostar.core.location.toAndroidLocation
 import io.github.secnewt.maps.map.MapController
 import io.github.secnewt.maps.map.MapStyle
 import io.github.secnewt.maps.map.SunTimes
+import io.github.secnewt.maps.nav.ActiveTrip
+import io.github.secnewt.maps.nav.SharedTrip
 import io.github.secnewt.maps.saved.SavedPlaces
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import uniffi.ferrostar.GeographicCoordinate
+import uniffi.ferrostar.TripState
 import java.io.File
 import java.time.Instant
 import kotlin.math.ln
@@ -50,7 +61,8 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
     DefaultLifecycleObserver {
 
     // A car screen is read at arm's length and has fewer dots per inch, so the usual dot is tiny there.
-    private val controller = MapController(puckScale = 2.5f)
+    // It's also much shorter than a phone, so driving starts a step further out to see as far ahead.
+    private val controller = MapController(puckScale = 2.5f, drivingZoom = 16.0)
     private var display: VirtualDisplay? = null
     private var window: Presentation? = null
     private var mapView: MapView? = null
@@ -61,7 +73,14 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
     // Kept when the car takes its surface away (the backup camera, say) and gives a new one.
     // Street level when it can follow me: following keeps the zoom it starts with until the first fix.
     private var camera = CameraPosition.Builder().target(MapStyle.START).zoom(if (canLocate()) 16.0 else 13.0).build()
-    private var following = true
+    private val follow = MutableStateFlow(true)
+
+    /** False once the map has been moved away from me. */
+    val following: StateFlow<Boolean> = follow.asStateFlow()
+
+    // The phone's trip, while there is one, and where it last said I am.
+    private var trip: ActiveTrip? = null
+    private var spot: Location? = null
 
     init {
         lifecycle.addObserver(this)
@@ -73,6 +92,7 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
             val places = withContext(Dispatchers.IO) { SavedPlaces(File(carContext.filesDir, "saved.json")).all() }
             controller.showSaved(places.map { Triple(it.name, it.lat, it.lng) })
         }
+        lifecycle.coroutineScope.launch { SharedTrip.current.collectLatest(::showTrip) }
         lifecycle.coroutineScope.launch {
             while (true) {
                 delay(60_000)
@@ -175,15 +195,83 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
             if (controller.map !== map) return@setStyle
             controller.styleLoaded(style)
             controller.recolorPuck(carContext, puckColor())
-            if (following && canLocate()) controller.followMe(carContext, puckColor())
+            if (trip != null) startDriving() else if (follow.value && canLocate()) controller.followMe(carContext, puckColor())
+        }
+    }
+
+    /** Draw the trip for as long as it runs: its line, and me on it with the road ahead pointing up. */
+    private suspend fun showTrip(trip: ActiveTrip?) {
+        val before = this.trip
+        this.trip = trip
+        spot = null
+        if (trip == null) {
+            if (before != null) stopDriving()
+            return
+        }
+        follow.value = true
+        startDriving()
+        var line: List<GeographicCoordinate> = emptyList()
+        trip.state.collect { state ->
+            // A new line when going off the route finds another one.
+            if (state.routeGeometry.size >= 2 && state.routeGeometry != line) {
+                line = state.routeGeometry
+                controller.drawRoute(line.map { it.lat to it.lng })
+            }
+            (state.tripState as? TripState.Navigating)?.let { now ->
+                spot = now.snappedUserLocation.toAndroidLocation().also(controller::drivingAt)
+                // Again at each move: the map turns it down while it's still swinging round to me.
+                clearOfCards()
+            }
+        }
+    }
+
+    /** Also after the car gives a new surface mid-trip, or the map changes its look. */
+    private fun startDriving() {
+        controller.map ?: return
+        if (controller.style == null) return
+        clearOfCards()
+        controller.startDriving(carContext, puckColor())
+        if (!follow.value) controller.stopFollowing()
+        spot?.let(controller::drivingAt)
+    }
+
+    private fun stopDriving() {
+        controller.stopDriving(carContext)
+        controller.clearRoute()
+        clearOfCards()
+        if (follow.value && canLocate()) controller.followMe(carContext, puckColor())
+    }
+
+    /**
+     * While driving, keep my arrow clear of the car's cards and low in what's left, so most of
+     * the map is the road ahead. Otherwise the whole screen is used evenly. Does nothing when
+     * it's already so, or while I'm looking around.
+     */
+    private fun clearOfCards() {
+        val map = controller.map ?: return
+        if (trip != null && !follow.value) return
+        val area = visible?.takeIf { trip != null }
+        val padding = if (area == null) DoubleArray(4) else drivingPadding(area.left, area.top, area.right, area.bottom, map.width.toInt(), map.height.toInt())
+        if (map.cameraPosition.padding?.contentEquals(padding) == true) return
+        val me = map.locationComponent.takeIf { it.isLocationComponentActivated }
+        if (me?.cameraMode == CameraMode.TRACKING_GPS) {
+            // Moving the camera any other way counts as taking over from it, and it stops following me.
+            me.paddingWhileTracking(padding, 300L)
+        } else {
+            map.moveCamera(CameraUpdateFactory.paddingTo(padding))
         }
     }
 
     /** Center on me and follow. Null when it worked, otherwise what to tell the driver. */
     fun whereAmI(): String? {
+        if (trip != null) {
+            follow.value = true
+            controller.recenter()
+            return null
+        }
         if (!canLocate()) return "Tap Where am I in Newt Maps on the phone first, to allow location."
         if (!controller.followMe(carContext, puckColor())) return "The map is still loading. Try again in a moment."
-        following = true
+        follow.value = true
         return null
     }
 
@@ -192,6 +280,7 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
     override fun onVisibleAreaChanged(visibleArea: Rect) {
         visible = visibleArea
         placeCredit()
+        if (trip != null) clearOfCards()
     }
 
     override fun onScroll(distanceX: Float, distanceY: Float) {
@@ -209,7 +298,7 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
     }
 
     private fun stopFollowing() {
-        following = false
+        follow.value = false
         controller.stopFollowing()
     }
 
@@ -239,3 +328,10 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
 /** Dark when the car is in night mode, or after sunset at [near] if [nightMap] (Settings) is on. */
 internal fun carMapDark(carIsDark: Boolean, nightMap: Boolean, near: Pair<Double, Double>?, now: Instant = Instant.now()): Boolean =
     carIsDark || (nightMap && near != null && SunTimes.isNight(near.first, near.second, now))
+
+/**
+ * Room to leave on each side (left, top, right, bottom) of a [width] x [height] map, so that the
+ * middle of what's left is inside the part the car leaves clear, three quarters of the way down it.
+ */
+internal fun drivingPadding(left: Int, top: Int, right: Int, bottom: Int, width: Int, height: Int): DoubleArray =
+    doubleArrayOf(left.toDouble(), top + (bottom - top) / 2.0, (width - right).coerceAtLeast(0).toDouble(), (height - bottom).coerceAtLeast(0).toDouble())

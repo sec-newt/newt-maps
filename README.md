@@ -84,13 +84,20 @@ still uses a short toll stretch when there's no sensible way around one.
 
 **One-time setup:** Android won't let a third-party app take google.com or apple.com links
 by itself. Open Newt Maps → **Turn on link opening** → Add links → turn on every link.
-- **On the car's screen (first step: the map only):** shows the map on the car through
+- **On the car's screen:** shows the map and directions on the car through
   [Gearslip](https://github.com/twinksoftware/Gearslip), a free stand-in for Android Auto. With
   both installed, Newt Maps is in Gearslip's app list; **Car preview** in Gearslip shows it
   without a car. It has zoom, moving the map (by touch or the car's knob), your saved places and
-  **Where am I**. Tap Where am I on the phone once first, to allow location. Directions don't show
-  on the car yet. Google's own Android Auto hides apps that didn't come from the Play Store, so it
-  doesn't list Newt Maps.
+  **Where am I**. Tap Where am I on the phone once first, to allow location. Google's own Android
+  Auto hides apps that didn't come from the Play Store, so it doesn't list Newt Maps.
+  - **Directions:** pick the place and tap **Start** on the phone. The car then shows the next
+    turn, the lanes to use, the turn after it when it comes right away, the time and distance left,
+    and the route with your arrow on it. The phone can be locked. Move the map and **Re-center**
+    brings it back. Ending the trip on either screen ends it on both; unplugging the car doesn't
+    end it, and the phone carries on.
+  - **Voice:** Gearslip speaks the turns through the car in its own words, which are shorter than
+    Newt Maps' and leave out the lanes. Turn that off in Gearslip's own settings on the car
+    (Spoken directions), not with Newt Maps' voice button.
 - **Dark after sunset:** the map and its buttons go dark at night, even with the phone set to
   light, and back to light in the morning. Sunset is worked out on the phone from the date and
   where the map is; nothing is looked up. Turn it off in Settings → Driving → Dark after sunset.

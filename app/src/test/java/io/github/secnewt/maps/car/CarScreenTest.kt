@@ -55,7 +55,7 @@ class CarScreenTest {
         val session = NewtCarSession()
         val controller = SessionController(session, car, Intent())
         controller.moveToState(Lifecycle.State.CREATED)
-        val template = CarMapScreen(car, CarMap(car, session.lifecycle)).onGetTemplate() as NavigationTemplate
+        val template = CarMapScreen(car, CarMap(car, session.lifecycle), CarGuide(car, session.lifecycle)).onGetTemplate() as NavigationTemplate
         val buttons = template.mapActionStrip!!.actions
         assertEquals(3, buttons.size)
         assertEquals(Action.TYPE_PAN, (buttons[0] as Action).type)

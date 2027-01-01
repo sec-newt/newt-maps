@@ -6,6 +6,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /** Distances, times and turns in plain US words. Kept free of Android so it can be tested. */
 object NavText {
@@ -15,20 +16,33 @@ object NavText {
 
     /** "300 ft" up close, "0.4 mi" further, "12 mi" far. Feet round to 50, like road signs. */
     fun distance(meters: Double): String {
+        val shown = rounded(meters)
+        return when {
+            shown.feet -> "${shown.value.roundToInt()} ft"
+            shown.value < 10 -> String.format(Locale.US, "%.1f mi", shown.value)
+            else -> "${shown.value.roundToInt()} mi"
+        }
+    }
+
+    /** The number [distance] shows, for the car, which writes its own units. */
+    fun rounded(meters: Double): RoundedDistance {
         val miles = meters / METERS_PER_MILE
         return when {
-            miles < 0.1 -> "${(((meters * FEET_PER_METER) / 50).roundToInt() * 50).coerceAtLeast(50)} ft"
-            miles < 10 -> String.format(Locale.US, "%.1f mi", miles)
-            else -> "${miles.roundToInt()} mi"
+            miles < 0.1 -> RoundedDistance((((meters * FEET_PER_METER) / 50).roundToInt() * 50).coerceAtLeast(50).toDouble(), feet = true)
+            miles < 10 -> RoundedDistance((miles * 10).roundToInt() / 10.0, feet = false)
+            else -> RoundedDistance(miles.roundToInt().toDouble(), feet = false)
         }
     }
 
     /** "4 min", "1 hr 12 min". Never "0 min". */
     fun duration(seconds: Double): String {
-        val minutes = (seconds / 60).roundToInt().coerceAtLeast(1)
+        val minutes = minutes(seconds)
         val hours = minutes / 60
-        return if (hours == 0) "$minutes min" else "$hours hr ${minutes % 60} min"
+        return if (hours == 0L) "$minutes min" else "$hours hr ${minutes % 60} min"
     }
+
+    /** Whole minutes, never 0. */
+    fun minutes(seconds: Double): Long = (seconds / 60).roundToLong().coerceAtLeast(1)
 
     /** When I'll get there: "3:45 PM". */
     fun arrival(secondsFromNow: Double, now: LocalTime = LocalTime.now()): String =
@@ -115,6 +129,9 @@ object NavText {
         if (options.avoid.isNotEmpty()) put("exclude_locations", options.avoid.map { mapOf("lat" to it.lat, "lon" to it.lng) })
     }
 }
+
+/** A distance as shown: whole feet (by 50) up close, otherwise miles. */
+data class RoundedDistance(val value: Double, val feet: Boolean)
 
 /** The next move as the card shows it: "Exit 12", "I 30 West", toward "Fort Worth". */
 data class Sign(val exit: String?, val road: String, val toward: String?)

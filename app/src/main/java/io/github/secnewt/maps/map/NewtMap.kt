@@ -32,6 +32,8 @@ import org.maplibre.geojson.Point
 class MapController(
     /** How much bigger than usual to draw the "you are here" dot and arrow. */
     private val puckScale: Float = 1f,
+    /** How close the map gets while driving. */
+    private val drivingZoom: Double = 17.0,
 ) {
     internal var map: MapLibreMap? = null
     internal var style: Style? = null
@@ -127,7 +129,7 @@ class MapController(
         location.locationEngine = null
         location.isLocationComponentEnabled = true
         location.renderMode = org.maplibre.android.location.modes.RenderMode.GPS
-        location.setCameraMode(CameraMode.TRACKING_GPS, 600L, 17.0, null, null, null)
+        location.setCameraMode(CameraMode.TRACKING_GPS, 600L, drivingZoom, null, null, null)
         following.value = true
         if (trackingListener == null) {
             // Dragging the map stops it following; this is how the screen finds out.
@@ -153,7 +155,7 @@ class MapController(
     /** Follow me again while driving, the road ahead pointing up. */
     fun recenter() {
         val location = map?.locationComponent?.takeIf { it.isLocationComponentActivated } ?: return
-        location.setCameraMode(CameraMode.TRACKING_GPS, 600L, 17.0, null, null, null)
+        location.setCameraMode(CameraMode.TRACKING_GPS, 600L, drivingZoom, null, null, null)
         following.value = true
     }
 
@@ -246,7 +248,8 @@ class MapController(
             location.locationEngine = org.maplibre.android.location.engine.LocationEngineDefault.getDefaultLocationEngine(context)
         }
         location.isLocationComponentEnabled = true
-        location.setCameraMode(CameraMode.TRACKING, 600L, 16.0, null, null, null)
+        // North up, also right after a drive, when the map may still be turned.
+        location.setCameraMode(CameraMode.TRACKING, 600L, 16.0, 0.0, null, null)
         return true
     }
 }

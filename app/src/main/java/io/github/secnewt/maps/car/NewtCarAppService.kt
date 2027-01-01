@@ -31,7 +31,7 @@ class NewtCarSession : Session() {
 
     override fun onCreateScreen(intent: Intent): Screen {
         val map = CarMap(carContext, lifecycle).also { this.map = it }
-        return CarMapScreen(carContext, map)
+        return CarMapScreen(carContext, map, CarGuide(carContext, lifecycle))
     }
 
     /** The car switched between day and night. */

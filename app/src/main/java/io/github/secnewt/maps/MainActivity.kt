@@ -39,6 +39,7 @@ import io.github.secnewt.maps.map.MapController
 import io.github.secnewt.maps.map.MapStyle
 import io.github.secnewt.maps.map.NewtMap
 import io.github.secnewt.maps.map.SunTimes
+import io.github.secnewt.maps.nav.ActiveTrip
 import io.github.secnewt.maps.nav.AvoidedRoads
 import io.github.secnewt.maps.nav.DrivingNote
 import io.github.secnewt.maps.nav.DrivingService
@@ -46,6 +47,7 @@ import io.github.secnewt.maps.nav.NavGuidance
 import io.github.secnewt.maps.nav.Navigator
 import io.github.secnewt.maps.nav.RouteOptions
 import io.github.secnewt.maps.nav.RouteProblem
+import io.github.secnewt.maps.nav.SharedTrip
 import io.github.secnewt.maps.nav.StopOrder
 import io.github.secnewt.maps.nav.TollChoice
 import io.github.secnewt.maps.saved.HomeShortcut
@@ -99,8 +101,9 @@ class MainActivity : ComponentActivity() {
     // Keeps the driving notification's next turn current, even with the screen off.
     private var tripNote: kotlinx.coroutines.Job? = null
 
-    // Set when the trip finishes while the screen isn't drawing; the map shows "You've arrived" next time it is.
-    private val arrivedAway = mutableStateOf(false)
+    // Set when the trip finishes away from this screen: arriving while it isn't drawing, or ended
+    // from the car. The map catches up next time it draws.
+    private val finishedAway = mutableStateOf<Finished?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -295,11 +298,14 @@ class MainActivity : ComponentActivity() {
             if (driving && drivingLine.size >= 2) controller.drawRoute(drivingLine.map { it.lat to it.lng })
         }
         // While driving: move the arrow, keep the screen on, and finish on arrival.
-        LaunchedEffect(navState, driving, arrivedAway.value) {
+        LaunchedEffect(navState, driving, finishedAway.value) {
             if (!driving) return@LaunchedEffect
             (navState.tripState as? uniffi.ferrostar.TripState.Navigating)?.let { controller.drivingAt(it.snappedUserLocation.toAndroidLocation()) }
-            if (NavGuidance.arrived(navState) || arrivedAway.value) {
-                arrivedAway.value = false
+            val away = finishedAway.value
+            finishedAway.value = null
+            if (away == Finished.ENDED_IN_CAR) {
+                stopDriving()
+            } else if (NavGuidance.arrived(navState) || away == Finished.ARRIVED) {
                 val name = destination?.name
                 stopDriving()
                 card = MapCard.Note(if (name != null) "You've arrived at $name." else "You've arrived.")
@@ -514,7 +520,7 @@ class MainActivity : ComponentActivity() {
                     controller.clearPlace()
                     controller.startDriving(this, puck)
                     driving = true
-                    startTripNote(currentOptions())
+                    startTripNote(currentOptions(), destination?.name)
                     // Asked once, on the first trip: a dialog at every start would get in the way.
                     if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
                         !navPrefs.getBoolean("asked_notifications", false)
@@ -655,6 +661,9 @@ class MainActivity : ComponentActivity() {
         if (intent.action == HomeShortcut.ACTION) driveHome.value = true
     }
 
+    /** How a trip ended away from this screen. */
+    private enum class Finished { ARRIVED, ENDED_IN_CAR }
+
     /** A place sent from a maps link, and whether to go straight to directions. */
     private data class Incoming(val place: MapCard.Place, val directions: Boolean) {
         companion object {
@@ -670,11 +679,13 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Show the trip in a notification and keep it current. Collected here, not on screen,
-     * because the screen stops drawing when it's off and the turn must still update.
+     * because the screen stops drawing when it's off and the turn must still update. The car's
+     * screen is given the trip here too, for the same reason.
      */
-    private fun startTripNote(options: RouteOptions) {
+    private fun startTripNote(options: RouteOptions, destination: String?) {
         tripNote?.cancel()
         DrivingService.start(this)
+        SharedTrip.start(ActiveTrip(navigator.state(options), destination, end = ::endFromCar))
         val practiceTrip = practice.value
         tripNote = lifecycleScope.launch {
             navigator.state(options)
@@ -688,16 +699,30 @@ class MainActivity : ComponentActivity() {
                         // stops now rather than when the app is next opened.
                         endTripNote()
                         navigator.stop()
-                        arrivedAway.value = true
+                        finishedAway.value = Finished.ARRIVED
                     }
                 }
         }
     }
 
-    /** Take the notification down. The collector stops first, so a late turn can't put it back. */
+    /** The car's End button: stop now, even with the phone locked; the map catches up when it's next drawn. */
+    private fun endFromCar() {
+        // Already over: nothing may be left set that would end the next trip.
+        if (tripNote == null) return
+        endTripNote()
+        navigator.stop()
+        finishedAway.value = Finished.ENDED_IN_CAR
+    }
+
+    /**
+     * Take the notification down, and the trip off the car's screen. The collector stops first,
+     * so a late turn can't put it back. Call before the trip itself is stopped, while it can
+     * still be seen whether it arrived.
+     */
     private fun endTripNote() {
         tripNote?.cancel()
         tripNote = null
+        SharedTrip.finish(arrived = SharedTrip.current.value?.let { NavGuidance.arrived(it.state.value) } == true)
         DrivingService.stop(this)
     }
 

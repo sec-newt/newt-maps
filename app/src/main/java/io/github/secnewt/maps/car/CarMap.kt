@@ -89,10 +89,6 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
 
     override fun onCreate(owner: LifecycleOwner) {
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(this)
-        lifecycle.coroutineScope.launch {
-            val places = withContext(Dispatchers.IO) { SavedPlaces(File(carContext.filesDir, "saved.json")).all() }
-            controller.showSaved(places.map { Triple(it.name, it.lat, it.lng) })
-        }
         lifecycle.coroutineScope.launch { SharedTrip.current.collectLatest(::showTrip) }
         lifecycle.coroutineScope.launch {
             while (true) {
@@ -103,6 +99,14 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
     }
 
     override fun onDestroy(owner: LifecycleOwner) = release()
+
+    /** The dots for home and my saved places, read again each time as they can change on the phone. */
+    fun loadSaved() {
+        lifecycle.coroutineScope.launch {
+            val places = withContext(Dispatchers.IO) { SavedPlaces(File(carContext.filesDir, "saved.json")).all() }
+            controller.showSaved(places.map { Triple(it.name, it.lat, it.lng) })
+        }
+    }
 
     override fun onSurfaceAvailable(container: SurfaceContainer) {
         release()
@@ -149,7 +153,7 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
         view.addOnDidFinishLoadingStyleListener { Log.i(TAG, "style loaded") }
         // OpenStreetMap's license asks for the credit.
         val credit = TextView(context).apply {
-            text = CREDIT
+            text = creditText()
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setPadding(8, 2, 8, 2)
         }
@@ -205,6 +209,7 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
         val before = this.trip
         this.trip = trip
         spot = null
+        credit?.text = creditText()
         if (trip == null) {
             if (before != null) stopDriving()
             return
@@ -282,7 +287,18 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
         controller.map?.locationComponent?.takeIf { it.isLocationComponentActivated && it.isLocationComponentEnabled }
             ?.lastKnownLocation?.let { it.latitude to it.longitude }
 
-    fun zoomBy(amount: Double) = controller.zoomBy(amount)
+    fun zoomBy(amount: Double) = zoomBy(amount, 300L)
+
+    /** Keeps following me while it is: an ordinary zoom would quietly stop that, with no Re-center shown. */
+    private fun zoomBy(amount: Double, millis: Long) {
+        val map = controller.map ?: return
+        val me = map.locationComponent.takeIf { it.isLocationComponentActivated && it.cameraMode != CameraMode.NONE }
+        when {
+            me != null -> me.zoomWhileTracking(map.cameraPosition.zoom + amount, millis)
+            millis == 0L -> map.moveCamera(CameraUpdateFactory.zoomBy(amount))
+            else -> controller.zoomBy(amount)
+        }
+    }
 
     override fun onVisibleAreaChanged(visibleArea: Rect) {
         visible = visibleArea
@@ -301,7 +317,7 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
 
     override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
         if (scaleFactor <= 0f) return
-        controller.map?.moveCamera(CameraUpdateFactory.zoomBy(ln(scaleFactor.toDouble()) / ln(2.0)))
+        zoomBy(ln(scaleFactor.toDouble()) / ln(2.0), 0L)
     }
 
     private fun stopFollowing() {
@@ -321,15 +337,23 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
     }
 
     /** Location is never asked for from the car; it works once it's been allowed on the phone. */
-    private fun canLocate() =
-        carContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    private fun canLocate() = canLocate(carContext)
+
+    private fun creditText() = if (trip?.practice == true) PRACTICE else CREDIT
 
     private fun puckColor() = Color.parseColor(if (dark == false) "#0F4B6E" else "#7DCFFF")
 
     companion object {
+        /** Approximate is enough, as it is on the phone. */
+        fun canLocate(context: Context) = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            .any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
         const val ALLOW_LOCATION = "Tap Where am I in Newt Maps on the phone first, to allow location."
         private const val TAG = "NewtCarMap"
         private const val CREDIT = "© OpenStreetMap, OpenMapTiles"
+
+        /** Always on the screen while practicing, so a made-up drive can't pass for a real one. */
+        private const val PRACTICE = "PRACTICE DRIVE, not your real position\n$CREDIT"
     }
 }
 

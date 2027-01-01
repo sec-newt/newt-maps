@@ -10,6 +10,8 @@ import androidx.car.app.model.CarIcon
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.core.graphics.drawable.IconCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import io.github.secnewt.maps.R
 import kotlinx.coroutines.flow.combine
@@ -24,6 +26,9 @@ import kotlinx.coroutines.launch
 class CarMapScreen(carContext: CarContext, private val map: CarMap, private val guide: CarGuide) : Screen(carContext) {
 
     init {
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) = map.loadSaved()
+        })
         // Redrawn only when something shown changes.
         lifecycleScope.launch { combine(guide.turn, map.following) { turn, following -> turn to following }.collect { invalidate() } }
     }

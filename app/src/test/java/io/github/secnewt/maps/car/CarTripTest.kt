@@ -145,7 +145,10 @@ class CarTripTest {
         connect()
         SharedTrip.start(ActiveTrip(MutableStateFlow(driving(listOf(freeway, ramp, oak))), home))
         settle()
+        val stop = navigation.navigationManagerCallback!!
         controller.moveToState(Lifecycle.State.DESTROYED)
+        // What the car library does by itself when a car is unplugged mid-trip.
+        stop.onStopNavigation()
         settle()
         assertTrue(SharedTrip.current.value != null)
     }

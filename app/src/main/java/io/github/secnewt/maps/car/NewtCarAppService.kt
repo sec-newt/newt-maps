@@ -13,15 +13,17 @@ import io.github.secnewt.maps.R
 import io.github.secnewt.maps.nav.Trips
 
 /**
- * Newt Maps on the car's screen. Gearslip or Android Auto finds this service, connects to it
+ * Newt Maps on the car's screen. Gearslip finds this service, connects to it
  * and shows what [CarMapScreen] describes.
  */
 class NewtCarAppService : CarAppService() {
 
-    /** Only Google's own car apps and the real Gearslip may connect, in test builds too. */
+    /**
+     * Only the real Gearslip may connect, in test builds too: whatever connects is shown my home,
+     * my saved places and where I'm going. Google's car apps are left out on purpose.
+     */
     override fun createHostValidator(): HostValidator =
         HostValidator.Builder(applicationContext)
-            .addAllowedHosts(androidx.car.app.R.array.hosts_allowlist_sample)
             .addAllowedHosts(R.array.car_hosts)
             .build()
 

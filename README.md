@@ -100,6 +100,10 @@ by itself. Open Newt Maps → **Turn on link opening** → Add links → turn on
     time and distance left, and the route with your arrow on it. Open Newt Maps on the phone and the
     same trip is there. Move the map and **Re-center** brings it back. Ending the trip on either
     screen ends it on both; unplugging the car doesn't end it, and the phone carries on.
+  - **Practice driving** (Settings) works on the car too; the map then says PRACTICE DRIVE the
+    whole way. Turn it off before a real trip.
+  - **Who can see it:** only Gearslip may connect, checked by its signature. It's shown your home,
+    saved and recent places and the trip, which is what it puts on the car's screen.
   - **Voice:** Gearslip speaks the turns through the car in its own words, which are shorter than
     Newt Maps' and leave out the lanes. Turn that off in Gearslip's own settings on the car
     (Spoken directions), not with Newt Maps' voice button.

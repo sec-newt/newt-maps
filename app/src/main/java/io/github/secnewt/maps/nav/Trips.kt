@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import io.github.secnewt.maps.saved.SavedPlace
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -17,6 +18,7 @@ import java.io.File
  * screen leaves it running. Call everything here on the main thread.
  */
 object Trips {
+    private const val LAST_WORDS_MS = 10_000L
     private val scope = MainScope()
     private var navigator: Navigator? = null
     private val screens = mutableSetOf<Any>()
@@ -33,6 +35,10 @@ object Trips {
     /** [screen] has closed. The last one out frees the voice, unless a trip still needs it. */
     fun leave(screen: Any) {
         screens -= screen
+        freeVoice()
+    }
+
+    private fun freeVoice() {
         if (screens.isNotEmpty() || SharedTrip.current.value != null) return
         navigator?.shutdown()
         navigator = null
@@ -71,6 +77,11 @@ object Trips {
         SharedTrip.finish(arrived = NavGuidance.arrived(trip.state.value))
         DrivingService.stop(context)
         navigator?.stop()
+        // With both screens closed nothing else would free it. Later, so it can finish its last words.
+        scope.launch {
+            delay(LAST_WORDS_MS)
+            freeVoice()
+        }
         // Last: on arrival this is running inside that very job.
         job?.cancel()
     }

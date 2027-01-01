@@ -26,7 +26,7 @@ import io.github.secnewt.maps.nav.Turn
 import io.github.secnewt.maps.ui.icon
 
 /**
- * A [CarTurn] in the car library's own pieces. The car (Gearslip, Android Auto) draws the cards
+ * A [CarTurn] in the car library's own pieces. The car (Gearslip) draws the cards
  * from these in its own style and size, and shows the same turn behind the wheel where it can.
  */
 object CarCards {

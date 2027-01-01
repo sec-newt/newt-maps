@@ -39,14 +39,14 @@ class CarScreenTest {
     }
 
     @Test
-    fun `only known car apps may connect, Gearslip by its own signature`() {
+    fun `only Gearslip may connect, by its own signature`() {
         val validator = Robolectric.buildService(NewtCarAppService::class.java).create().get().createHostValidator()
         assertNotSame(HostValidator.ALLOW_ALL_HOSTS_VALIDATOR, validator)
         assertEquals(
             listOf("4cc56ebdd13a54d260eca9b7e2b2ae6b30e2f225bfda8f508f0709edf084948b"),
             validator.allowedHosts["app.seb3thehacker.gearslip"],
         )
-        assertTrue("Android Auto may connect", "com.google.android.projection.gearhead" in validator.allowedHosts)
+        assertEquals("nobody else sees my places", setOf("app.seb3thehacker.gearslip"), validator.allowedHosts.keys)
     }
 
     @Test

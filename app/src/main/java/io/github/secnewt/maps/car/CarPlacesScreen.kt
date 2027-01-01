@@ -1,7 +1,5 @@
 package io.github.secnewt.maps.car
 
-import android.Manifest
-import android.content.pm.PackageManager
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.constraints.ConstraintManager
@@ -107,9 +105,7 @@ class CarPlacesScreen(
 
         /** With the route choices and practice switch as last set on the phone. */
         private suspend fun driveTo(car: CarContext, place: SavedPlace) {
-            if (car.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                throw RouteProblem(CarMap.ALLOW_LOCATION)
-            }
+            if (!CarMap.canLocate(car)) throw RouteProblem(CarMap.ALLOW_LOCATION)
             val options = withContext(Dispatchers.IO) { TripChoices.options(car) }
             // The car's connection keeps it, not this screen, which closes once the trip starts.
             val navigator = Trips.navigator(car.applicationContext, car)

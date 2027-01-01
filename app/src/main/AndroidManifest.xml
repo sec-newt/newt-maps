@@ -17,7 +17,7 @@
     <!-- MapLibre asks for Wi-Fi state; the map works without it, so it's taken back out. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
 
-    <!-- The car screen (Gearslip or Android Auto): use the map layout and draw on it. Granted by
+    <!-- The car screen (Gearslip): use the map layout and draw on it. Granted by
          Android on install, and good for nothing without a car app connected. -->
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
@@ -118,7 +118,7 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
-        <!-- The car screen. Exported because the car app (Gearslip, Android Auto) connects to
+        <!-- The car screen. Exported because the car app (Gearslip) connects to
              it; NewtCarAppService turns away everything else. -->
         <service
             android:name=".car.NewtCarAppService"

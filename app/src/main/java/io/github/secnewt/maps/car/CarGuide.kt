@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
  * telling the car a route is running, which is what feeds its own spoken turns and the display
  * behind the wheel. Losing the car doesn't end the trip; it carries on on the phone.
  */
-class CarGuide(private val carContext: CarContext, lifecycle: Lifecycle) {
+class CarGuide(private val carContext: CarContext, private val lifecycle: Lifecycle) {
 
     private val now = MutableStateFlow<CarTurn?>(null)
     val turn: StateFlow<CarTurn?> = now.asStateFlow()
@@ -34,9 +34,13 @@ class CarGuide(private val carContext: CarContext, lifecycle: Lifecycle) {
 
     init {
         car.setNavigationManagerCallback(object : NavigationManagerCallback {
-            /** The car's own stop button, or another map app taking over. */
+            /**
+             * The car's own stop button, or another map app taking over. The car library also calls
+             * this when the car is unplugged, and then the trip carries on on the phone.
+             */
             override fun onStopNavigation() {
                 running = false
+                if (lifecycle.currentState == Lifecycle.State.DESTROYED) return
                 end()
             }
         })

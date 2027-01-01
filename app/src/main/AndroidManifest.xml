@@ -17,6 +17,11 @@
     <!-- MapLibre asks for Wi-Fi state; the map works without it, so it's taken back out. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
 
+    <!-- The car screen (Gearslip): use the map layout and draw on it. Granted by
+         Android on install, and good for nothing without a car app connected. -->
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+
     <!-- Spoken turns: Android 11+ hides the text-to-speech engine unless the app says it uses one. -->
     <queries>
         <intent>
@@ -112,6 +117,23 @@
             android:name=".nav.DrivingService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- The car screen. Exported because the car app (Gearslip) connects to
+             it; NewtCarAppService turns away everything else. -->
+        <service
+            android:name=".car.NewtCarAppService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <meta-data
+            android:name="androidx.car.app.minCarApiLevel"
+            android:value="2" />
     </application>
 
 </manifest>

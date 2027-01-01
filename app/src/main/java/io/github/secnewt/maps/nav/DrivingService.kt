@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
+import android.util.Log
 import io.github.secnewt.maps.MainActivity
 import io.github.secnewt.maps.R
 import io.github.secnewt.maps.ui.Guidance
@@ -24,19 +25,37 @@ class DrivingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Always first: Android ends the app if a started service doesn't do this in time,
-        // even one that's about to stop. The newest turn, in case it came in before this ran.
-        startForeground(ID, notification(this, latest), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        try {
+            // The newest turn, in case it came in before this ran.
+            startForeground(ID, notification(this, latest), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        } catch (e: IllegalStateException) {
+            return refused(e)
+        } catch (e: SecurityException) {
+            return refused(e)
+        }
         if (intent?.action == ACTION_STOP) {
             stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            // Only if no new trip has been started since.
+            stopSelf(startId)
         }
         // If Android ends the app, the trip is gone too: don't come back on our own.
         return START_NOT_STICKY
     }
 
+    /**
+     * Android only allows this with the phone's map or the car's screen showing. Without it the
+     * trip still runs for as long as one of them is connected, so carry on without the notification.
+     */
+    private fun refused(why: Exception): Int {
+        Log.w("DrivingService", "no driving notification", why)
+        active = false
+        stopSelf()
+        return START_NOT_STICKY
+    }
+
     // Swiping the app away ends the trip with it.
     override fun onTaskRemoved(rootIntent: Intent?) {
+        Trips.end(applicationContext)
         stopSelf()
     }
 
@@ -49,12 +68,19 @@ class DrivingService : Service() {
         private var latest = DrivingNote.STARTING
         private var active = false
 
-        /** Start showing the trip. Call while the app is on screen (Android requires it). */
+        /** Start showing the trip. Call with the phone's map or the car's screen showing (Android requires it). */
         fun start(context: Context) {
             channel(context)
             latest = DrivingNote.STARTING
             active = true
-            context.startForegroundService(Intent(context, DrivingService::class.java))
+            // Not startForegroundService: that one ends the app if Android then refuses the
+            // notification, which could happen from the car.
+            try {
+                context.startService(Intent(context, DrivingService::class.java))
+            } catch (e: IllegalStateException) {
+                Log.w("DrivingService", "no driving notification", e)
+                active = false
+            }
         }
 
         /** Show the next turn. Works from the background, since it only replaces the notification. */

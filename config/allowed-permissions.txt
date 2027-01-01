@@ -27,6 +27,11 @@ android.permission.POST_NOTIFICATIONS
 # Added by MapLibre: lets the map notice when the connection comes back, to finish loading.
 android.permission.ACCESS_NETWORK_STATE
 
+# The car screen (Gearslip): use the map layout and draw the map on it.
+# No personal data; they do nothing unless a car app is connected.
+androidx.car.app.NAVIGATION_TEMPLATES
+androidx.car.app.ACCESS_SURFACE
+
 # Follows Newt Home's colors (Tokyo Night or Black ICE).
 # A Newt-only (signature) permission: only apps signed with the Newt key can have it.
 io.github.secnewt.home.permission.READ_LOOK

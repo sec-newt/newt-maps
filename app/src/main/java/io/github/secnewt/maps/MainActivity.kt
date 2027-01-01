@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -30,23 +31,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
-import androidx.lifecycle.lifecycleScope
+import com.stadiamaps.ferrostar.core.NavigationState
 import com.stadiamaps.ferrostar.core.location.toAndroidLocation
 import io.github.secnewt.maps.handoff.MapApps
 import io.github.secnewt.maps.handoff.geoUri
 import io.github.secnewt.maps.link.LinkResult
 import io.github.secnewt.maps.map.MapController
+import io.github.secnewt.maps.map.MapStyle
 import io.github.secnewt.maps.map.NewtMap
 import io.github.secnewt.maps.map.SunTimes
+import io.github.secnewt.maps.nav.ActiveTrip
 import io.github.secnewt.maps.nav.AvoidedRoads
-import io.github.secnewt.maps.nav.DrivingNote
-import io.github.secnewt.maps.nav.DrivingService
 import io.github.secnewt.maps.nav.NavGuidance
-import io.github.secnewt.maps.nav.Navigator
 import io.github.secnewt.maps.nav.RouteOptions
 import io.github.secnewt.maps.nav.RouteProblem
+import io.github.secnewt.maps.nav.SharedTrip
 import io.github.secnewt.maps.nav.StopOrder
 import io.github.secnewt.maps.nav.TollChoice
+import io.github.secnewt.maps.nav.TripChoices
+import io.github.secnewt.maps.nav.Trips
 import io.github.secnewt.maps.saved.HomeShortcut
 import io.github.secnewt.maps.saved.RecentPlaces
 import io.github.secnewt.maps.saved.SavedPlace
@@ -63,13 +66,13 @@ import io.github.secnewt.maps.ui.RoadChoice
 import io.github.secnewt.maps.ui.linkHostsAllOn
 import io.github.secnewt.ui.NewtTheme
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import uniffi.ferrostar.Route
+import uniffi.ferrostar.TripState
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -84,8 +87,8 @@ class MainActivity : ComponentActivity() {
 
     // Bumped on every change to saved places, so the screen redraws.
     private val savedVersion = mutableStateOf(0)
-    private val navigator by lazy { Navigator(this) }
-    private val navPrefs by lazy { getSharedPreferences("navigation", MODE_PRIVATE) }
+    private val navigator get() = Trips.navigator(applicationContext, this)
+    private val navPrefs by lazy { TripChoices.prefs(this) }
     private val avoided by lazy { AvoidedRoads(File(filesDir, "avoided-roads.json")) }
     private val practice = mutableStateOf(false)
 
@@ -95,21 +98,17 @@ class MainActivity : ComponentActivity() {
     // Dark map and screen after sunset, even with the phone set to light (Settings switch).
     private val nightMap = mutableStateOf(true)
 
-    // Keeps the driving notification's next turn current, even with the screen off.
-    private var tripNote: kotlinx.coroutines.Job? = null
-
-    // Set when the trip finishes while the screen isn't drawing; the map shows "You've arrived" next time it is.
-    private val arrivedAway = mutableStateOf(false)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        practice.value = navPrefs.getBoolean("practice", false)
+        practice.value = TripChoices.practice(navPrefs)
         nightMap.value = navPrefs.getBoolean("night_map", true)
         if (savedInstanceState == null) {
             incoming.value = Incoming.from(intent)
             driveHome.value = intent?.action == HomeShortcut.ACTION
         }
+        // Wakes its voice now, so it's ready by the first spoken turn.
+        navigator
         HomeShortcut.sync(this, saved.home != null)
         setContent {
             val systemDark = isSystemInDarkTheme()
@@ -238,15 +237,16 @@ class MainActivity : ComponentActivity() {
         var routeJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
         // Read fresh each time: a lambda made earlier would otherwise keep the old choices.
         val currentOptions = { roadsVersion.let { RouteOptions(avoidTolls, avoidHighways, avoided.activeSpots(), shortest) } }
-        val options = currentOptions()
-        var driving by remember { mutableStateOf(false) }
+        // The trip under way, started here or from the car.
+        val trip by SharedTrip.current.collectAsState()
+        val driving by remember { derivedStateOf { trip != null } }
         // Mid-trip, looking for a stop on the way: the search and cards come back.
         var addingStop by remember { mutableStateOf(false) }
         // The place search running now, so leaving stop search can drop its late answer.
         var searchJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-        var muted by remember { mutableStateOf(false) }
-        val navState by remember(options) { navigator.state(options) }.collectAsState()
-        val guidance = if (driving) NavGuidance.from(navState, muted, practice.value) else null
+        var muted by remember { mutableStateOf(navigator.muted) }
+        val navState by remember(trip) { trip?.state ?: MutableStateFlow(NavigationState()) }.collectAsState()
+        val guidance = trip?.let { NavGuidance.from(navState, muted, it.practice) }
         val findRoute = { place: MapCard.Place ->
             withLocation {
                 destination = place
@@ -272,20 +272,42 @@ class MainActivity : ComponentActivity() {
             destination?.let(findRoute)
             Unit
         }
-        val stopDriving = {
-            endTripNote()
-            if (addingStop) {
+        val stopDriving = { Trips.end(applicationContext) }
+        // Put the trip on this screen when it starts, and clear it away when it's over. Either can
+        // happen in the car, or with the screen off; then this catches up when it's next drawn.
+        var shown by remember { mutableStateOf<ActiveTrip?>(null) }
+        LaunchedEffect(trip) {
+            val before = shown
+            val now = trip
+            if (before === now) return@LaunchedEffect
+            shown = now
+            // Nothing still being looked up may land on the trip, or restart it after it ends.
+            routeJob?.cancel()
+            route = null
+            if (now != null || addingStop) {
                 searchJob?.cancel()
                 searching = false
             }
             addingStop = false
-            // A stop still being looked up mustn't restart the trip after it ends.
-            routeJob?.cancel()
-            navigator.stop()
-            driving = false
-            route = null
-            controller.stopDriving(this)
-            controller.clearRoute()
+            if (before != null) {
+                controller.stopDriving(this@MainActivity)
+                controller.clearRoute()
+                if (before.arrived) card = MapCard.Note("You've arrived at ${before.destination.name}.")
+            }
+            if (now != null) {
+                card = null
+                results = null
+                controller.clearPlace()
+                destination = now.destination.let { MapCard.Place(it.name, it.lat, it.lng, it.address) }
+            }
+        }
+        // Once the map has loaded too: a trip started in the car may be there before it has.
+        val mapReady = controller.ready.value
+        LaunchedEffect(trip, mapReady) {
+            val now = trip ?: return@LaunchedEffect
+            if (!mapReady) return@LaunchedEffect
+            val at = (now.state.value.tripState as? TripState.Navigating)?.snappedUserLocation?.toAndroidLocation()
+            controller.startDriving(this@MainActivity, puck, at)
         }
         // While driving, the line follows Ferrostar's current route: going off route gets a
         // new one, and the old line would otherwise stay on the map.
@@ -293,27 +315,21 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(drivingLine, driving) {
             if (driving && drivingLine.size >= 2) controller.drawRoute(drivingLine.map { it.lat to it.lng })
         }
-        // While driving: move the arrow, keep the screen on, and finish on arrival.
-        LaunchedEffect(navState, driving, arrivedAway.value) {
-            if (!driving) return@LaunchedEffect
-            (navState.tripState as? uniffi.ferrostar.TripState.Navigating)?.let { controller.drivingAt(it.snappedUserLocation.toAndroidLocation()) }
-            if (NavGuidance.arrived(navState) || arrivedAway.value) {
-                arrivedAway.value = false
-                val name = destination?.name
-                stopDriving()
-                card = MapCard.Note(if (name != null) "You've arrived at $name." else "You've arrived.")
-            }
+        // While driving: move the arrow, and keep the screen on.
+        LaunchedEffect(navState, driving, mapReady) {
+            if (!driving || !mapReady) return@LaunchedEffect
+            (navState.tripState as? TripState.Navigating)?.let { controller.drivingAt(it.snappedUserLocation.toAndroidLocation()) }
         }
         DisposableEffect(driving) {
             if (driving) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         }
         val goHome = {
-            val home = saved.home
+            val home = saved.homeToGo()
             if (home == null) {
                 card = MapCard.Note("No home set yet. Search for your address, then tap ⋮ and Set as home on its card.")
             } else {
-                val place = MapCard.Place("Home", home.lat, home.lng, listOfNotNull(home.name.takeIf { it != "Home" }, home.address).joinToString(", ").ifEmpty { null })
+                val place = MapCard.Place(home.name, home.lat, home.lng, home.address)
                 card = place
                 findRoute(place)
             }
@@ -507,13 +523,10 @@ class MainActivity : ComponentActivity() {
                 NavGuidance.preview(it, destination?.name.orEmpty(), avoidTolls, practice.value).copy(avoidHighways = avoidHighways, shortest = shortest)
             },
             onStart = {
-                route?.let { found ->
-                    navigator.setMuted(muted)
-                    navigator.start(found, currentOptions(), practice.value)
-                    controller.clearPlace()
-                    controller.startDriving(this, puck)
-                    driving = true
-                    startTripNote(currentOptions())
+                val found = route
+                val place = destination
+                if (found != null && place != null) {
+                    Trips.start(applicationContext, navigator, found, SavedPlace(place.name, place.lat, place.lng, place.address), currentOptions(), practice.value)
                     // Asked once, on the first trip: a dialog at every start would get in the way.
                     if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
                         !navPrefs.getBoolean("asked_notifications", false)
@@ -535,8 +548,9 @@ class MainActivity : ComponentActivity() {
             onBackToTrip = backToTrip,
             onStopHere = { stop ->
                 val dest = destination
-                val trip = navState.tripState as? uniffi.ferrostar.TripState.Navigating
-                if (dest != null && trip != null) {
+                val active = trip
+                val start = navState.tripState as? TripState.Navigating
+                if (dest != null && active != null && start != null) {
                     card = MapCard.Note("Adding ${stop.name} as a stop…")
                     routeJob?.cancel()
                     routeJob = scope.launch {
@@ -544,7 +558,7 @@ class MainActivity : ComponentActivity() {
                             // The new stop where it adds the least driving among any stops still
                             // ahead; the destination stays last.
                             val stopsAhead = {
-                                val now = navState.tripState as? uniffi.ferrostar.TripState.Navigating ?: trip
+                                val now = navState.tripState as? TripState.Navigating ?: start
                                 StopOrder.stillAhead(now.remainingWaypoints.map { it.coordinate.lat to it.coordinate.lng })
                             }
                             var found: Route? = null
@@ -552,17 +566,17 @@ class MainActivity : ComponentActivity() {
                             // stops ahead changed, look it up again from here.
                             repeat(3) {
                                 if (found != null) return@repeat
-                                val now = navState.tripState as? uniffi.ferrostar.TripState.Navigating ?: trip
+                                val now = navState.tripState as? TripState.Navigating ?: start
                                 val here = now.userLocation.coordinates.let { it.lat to it.lng }
                                 val ahead = stopsAhead()
                                 val via = StopOrder.insert(here, ahead, dest.lat to dest.lng, stop.lat to stop.lng)
-                                val route = navigator.route(dest.lat, dest.lng, currentOptions(), via)
+                                val route = navigator.route(dest.lat, dest.lng, active.options, via)
                                 if (stopsAhead() == ahead) found = route
                             }
                             // Ended, or backed out, while it was being looked up: leave it.
-                            if (!driving || !addingStop) return@launch
+                            if (SharedTrip.current.value !== active || !addingStop) return@launch
                             val route = found ?: throw RouteProblem("The trip moved on while the stop was being added. Tap Add stop again.")
-                            navigator.start(route, currentOptions(), practice.value)
+                            navigator.start(route, active.options, active.practice)
                             backToTrip()
                         } catch (problem: RouteProblem) {
                             card = MapCard.Note(problem.message.orEmpty())
@@ -630,7 +644,7 @@ class MainActivity : ComponentActivity() {
             guidance = guidance,
             onMute = {
                 muted = !muted
-                navigator.setMuted(muted)
+                navigator.muted = muted
             },
             onStop = stopDriving,
         )
@@ -644,7 +658,7 @@ class MainActivity : ComponentActivity() {
         val lat = intent.getDoubleExtra(EXTRA_LAT, Double.NaN)
         val lng = intent.getDoubleExtra(EXTRA_LNG, Double.NaN)
         val zoom = intent.getDoubleExtra(EXTRA_ZOOM, 13.0)
-        val at = if (lat.isNaN() || lng.isNaN()) LatLng(32.9126, -96.6389) else LatLng(lat, lng)
+        val at = if (lat.isNaN() || lng.isNaN()) MapStyle.START else LatLng(lat, lng)
         return CameraPosition.Builder().target(at).zoom(zoom).build()
     }
 
@@ -667,45 +681,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Show the trip in a notification and keep it current. Collected here, not on screen,
-     * because the screen stops drawing when it's off and the turn must still update.
-     */
-    private fun startTripNote(options: RouteOptions) {
-        tripNote?.cancel()
-        DrivingService.start(this)
-        val practiceTrip = practice.value
-        tripNote = lifecycleScope.launch {
-            navigator.state(options)
-                .map { state -> if (NavGuidance.arrived(state)) null else NavGuidance.from(state, muted = false, practice = practiceTrip)?.let(DrivingNote::from) }
-                .distinctUntilChanged()
-                .collect { note ->
-                    if (note != null) {
-                        DrivingService.update(this@MainActivity, note)
-                    } else if (NavGuidance.arrived(navigator.state(options).value)) {
-                        // Arrived, maybe with the screen off: end the trip here, so location
-                        // stops now rather than when the app is next opened.
-                        endTripNote()
-                        navigator.stop()
-                        arrivedAway.value = true
-                    }
-                }
-        }
-    }
-
-    /** Take the notification down. The collector stops first, so a late turn can't put it back. */
-    private fun endTripNote() {
-        tripNote?.cancel()
-        tripNote = null
-        DrivingService.stop(this)
-    }
-
     override fun onDestroy() {
-        // The trip belongs to this screen; a new one starts without it, so end it here
-        // either way rather than leave a notification nobody can update.
-        // Only the screen running the trip ends it: a second copy of the map closing mustn't.
-        if (tripNote != null) endTripNote()
-        if (isFinishing) navigator.shutdown() else navigator.stop()
+        // The trip isn't this screen's: it carries on, and is shown again when the map is next
+        // opened. Swiping the app away ends it (DrivingService).
+        Trips.leave(this)
         super.onDestroy()
     }
 

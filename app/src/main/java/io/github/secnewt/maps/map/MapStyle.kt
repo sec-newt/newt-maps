@@ -2,6 +2,7 @@ package io.github.secnewt.maps.map
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.maplibre.android.geometry.LatLng
 
 /**
  * The map's look, built for low vision: bright, thick roads on near-black (or dark roads on
@@ -15,6 +16,9 @@ object MapStyle {
 
     const val TILES = "https://tiles.openfreemap.org/planet"
     const val GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"
+
+    /** Where the map opens before it knows where I am: Garland, TX. */
+    val START = LatLng(32.9126, -96.6389)
 
     /** Layers that can be tapped to say which street it is. */
     const val STREET_HIT_LAYER = "street-hit"

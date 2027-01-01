@@ -175,7 +175,12 @@ class Navigator(context: Context) {
         location.disableSimulation()
     }
 
-    fun setMuted(muted: Boolean) = voice.setMuted(muted)
+    /** Kept here so the phone's voice button still shows it right when the screen is opened again. */
+    var muted = false
+        set(value) {
+            field = value
+            voice.setMuted(value)
+        }
 
     /** Free the voice when the app closes. */
     fun shutdown() {

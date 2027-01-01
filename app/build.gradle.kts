@@ -97,6 +97,9 @@ dependencies {
     // Turn-by-turn: Ferrostar (BSD) routes with Valhalla and speaks each turn.
     implementation(libs.ferrostar.core)
     implementation(libs.okhttp)
+    // The car screen: Android Auto's app library, which Gearslip speaks too.
+    implementation(libs.androidx.car.app)
+    implementation(libs.androidx.car.app.projected)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
@@ -110,6 +113,7 @@ dependencies {
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.junit.rule)
     testImplementation(libs.roborazzi.accessibility.check)
+    testImplementation(libs.androidx.car.app.testing)
     // newtScreenshot(): screenshots in the Newt theme plus accessibility checks.
     testImplementation(libs.newt.test)
 }

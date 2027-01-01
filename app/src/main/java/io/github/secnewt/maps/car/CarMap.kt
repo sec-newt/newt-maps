@@ -200,7 +200,11 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
             if (controller.map !== map) return@setStyle
             controller.styleLoaded(style)
             controller.recolorPuck(carContext, puckColor())
-            if (trip != null) startDriving() else if (follow.value && canLocate()) controller.followMe(carContext, puckColor())
+            if (trip != null) {
+                startDriving()
+            } else if (follow.value && canLocate()) {
+                controller.followMe(carContext, puckColor())
+            }
         }
     }
 

@@ -154,7 +154,10 @@ data class CarTurn(
     }
 
     private enum class Side {
-        LEFT, RIGHT, NONE;
+        LEFT,
+        RIGHT,
+        NONE,
+        ;
 
         fun pick(left: Int, right: Int, none: Int) = when (this) {
             LEFT -> left

@@ -219,8 +219,12 @@ class CarTripTest {
             visualInstructions = listOf(
                 sign.copy(
                     subContent = VisualInstructionContent(
-                        "", null, null, null,
-                        listOf(LaneInfo(false, listOf("straight"), null), LaneInfo(true, listOf("slight right"), "slight right")), emptyList(),
+                        "",
+                        null,
+                        null,
+                        null,
+                        listOf(LaneInfo(false, listOf("straight"), null), LaneInfo(true, listOf("slight right"), "slight right")),
+                        emptyList(),
                     ),
                     triggerDistanceBeforeManeuver = 400.0,
                 ),
@@ -240,15 +244,17 @@ class CarTripTest {
 
     @Test
     fun `every kind of move reaches the car on the same side as the phone's arrow, and can be built`() {
-        for (type in ManeuverType.entries) for (modifier in ManeuverModifier.entries + null) {
-            val step = Steps.step("Elm Street", 100.0, type, modifier)
-            val turn = CarTurn.from(driving(listOf(step)), noon)!!
-            CarCards.trip(turn, "Home")
-            val kind = CarCards.routing(turn).currentStep!!.maneuver.toString() + Maneuver::class.java.fields.single { it.name.startsWith("TYPE_") && it.getInt(null) == turn.move.kind }.name
-            val arrow = turn.move.turn.name
-            if ("ROUNDABOUT" in arrow || "ROUNDABOUT" in kind) continue
-            if ("LEFT" in arrow) assertTrue("$type $modifier: $arrow, $kind", "LEFT" in kind)
-            if ("RIGHT" in arrow) assertTrue("$type $modifier: $arrow, $kind", "RIGHT" in kind)
+        for (type in ManeuverType.entries) {
+            for (modifier in ManeuverModifier.entries + null) {
+                val step = Steps.step("Elm Street", 100.0, type, modifier)
+                val turn = CarTurn.from(driving(listOf(step)), noon)!!
+                CarCards.trip(turn, "Home")
+                val kind = CarCards.routing(turn).currentStep!!.maneuver.toString() + Maneuver::class.java.fields.single { it.name.startsWith("TYPE_") && it.getInt(null) == turn.move.kind }.name
+                val arrow = turn.move.turn.name
+                if ("ROUNDABOUT" in arrow || "ROUNDABOUT" in kind) continue
+                if ("LEFT" in arrow) assertTrue("$type $modifier: $arrow, $kind", "LEFT" in kind)
+                if ("RIGHT" in arrow) assertTrue("$type $modifier: $arrow, $kind", "RIGHT" in kind)
+            }
         }
     }
 

@@ -7,7 +7,10 @@ import androidx.car.app.Screen
 import androidx.car.app.Session
 import androidx.car.app.SessionInfo
 import androidx.car.app.validation.HostValidator
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import io.github.secnewt.maps.R
+import io.github.secnewt.maps.nav.Trips
 
 /**
  * Newt Maps on the car's screen. Gearslip or Android Auto finds this service, connects to it
@@ -31,6 +34,10 @@ class NewtCarSession : Session() {
 
     override fun onCreateScreen(intent: Intent): Screen {
         val map = CarMap(carContext, lifecycle).also { this.map = it }
+        // A trip started here used the phone's voice; done with it, unless the trip carries on.
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) = Trips.leave(carContext)
+        })
         return CarMapScreen(carContext, map, CarGuide(carContext, lifecycle))
     }
 

@@ -1,6 +1,7 @@
 package io.github.secnewt.maps.car
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Presentation
 import android.content.Context
 import android.content.pm.PackageManager
@@ -78,7 +79,7 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
     /** False once the map has been moved away from me. */
     val following: StateFlow<Boolean> = follow.asStateFlow()
 
-    // The phone's trip, while there is one, and where it last said I am.
+    // The trip, while there is one, and where it last said I am.
     private var trip: ActiveTrip? = null
     private var spot: Location? = null
 
@@ -269,11 +270,17 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
             controller.recenter()
             return null
         }
-        if (!canLocate()) return "Tap Where am I in Newt Maps on the phone first, to allow location."
+        if (!canLocate()) return ALLOW_LOCATION
         if (!controller.followMe(carContext, puckColor())) return "The map is still loading. Try again in a moment."
         follow.value = true
         return null
     }
+
+    /** Where I am, or null when that isn't known yet (never just where the map is). */
+    @SuppressLint("MissingPermission")
+    fun here(): Pair<Double, Double>? =
+        controller.map?.locationComponent?.takeIf { it.isLocationComponentActivated && it.isLocationComponentEnabled }
+            ?.lastKnownLocation?.let { it.latitude to it.longitude }
 
     fun zoomBy(amount: Double) = controller.zoomBy(amount)
 
@@ -319,9 +326,10 @@ class CarMap(private val carContext: CarContext, private val lifecycle: Lifecycl
 
     private fun puckColor() = Color.parseColor(if (dark == false) "#0F4B6E" else "#7DCFFF")
 
-    private companion object {
-        const val TAG = "NewtCarMap"
-        const val CREDIT = "© OpenStreetMap, OpenMapTiles"
+    companion object {
+        const val ALLOW_LOCATION = "Tap Where am I in Newt Maps on the phone first, to allow location."
+        private const val TAG = "NewtCarMap"
+        private const val CREDIT = "© OpenStreetMap, OpenMapTiles"
     }
 }
 

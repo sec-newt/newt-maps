@@ -50,7 +50,7 @@ class CarScreenTest {
     }
 
     @Test
-    fun `the map has pan for knob-only cars, zoom both ways and where am I`() {
+    fun `the map has pan for knob-only cars, zoom both ways, places and where am I`() {
         val car = TestCarContext.createCarContext(context)
         val session = NewtCarSession()
         val controller = SessionController(session, car, Intent())
@@ -59,7 +59,7 @@ class CarScreenTest {
         val buttons = template.mapActionStrip!!.actions
         assertEquals(3, buttons.size)
         assertEquals(Action.TYPE_PAN, (buttons[0] as Action).type)
-        assertEquals(CarMapScreen.WHERE_AM_I, (template.actionStrip!!.actions.single() as Action).title.toString())
+        assertEquals(listOf(CarPlacesScreen.TITLE, CarMapScreen.WHERE_AM_I), template.actionStrip!!.actions.map { (it as Action).title.toString() })
         controller.moveToState(Lifecycle.State.DESTROYED)
     }
 

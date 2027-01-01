@@ -90,11 +90,16 @@ by itself. Open Newt Maps → **Turn on link opening** → Add links → turn on
   without a car. It has zoom, moving the map (by touch or the car's knob), your saved places and
   **Where am I**. Tap Where am I on the phone once first, to allow location. Google's own Android
   Auto hides apps that didn't come from the Play Store, so it doesn't list Newt Maps.
-  - **Directions:** pick the place and tap **Start** on the phone. The car then shows the next
-    turn, the lanes to use, the turn after it when it comes right away, the time and distance left,
-    and the route with your arrow on it. The phone can be locked. Move the map and **Re-center**
-    brings it back. Ending the trip on either screen ends it on both; unplugging the car doesn't
-    end it, and the phone carries on.
+  - **Places:** tap **Places** on the car for Home, your saved places (nearest first) and the
+    recent ones. One tap finds the route and starts the trip, with the phone locked or Newt Maps
+    not even open. It uses the route options last set on the phone. If no route can be found, it
+    says why and offers **Try again**. The car decides how long the list may be (12 places in
+    Gearslip); saving and searching stay on the phone.
+  - **Directions:** start from Places on the car, or pick the place and tap **Start** on the phone.
+    The car shows the next turn, the lanes to use, the turn after it when it comes right away, the
+    time and distance left, and the route with your arrow on it. Open Newt Maps on the phone and the
+    same trip is there. Move the map and **Re-center** brings it back. Ending the trip on either
+    screen ends it on both; unplugging the car doesn't end it, and the phone carries on.
   - **Voice:** Gearslip speaks the turns through the car in its own words, which are shorter than
     Newt Maps' and leave out the lanes. Turn that off in Gearslip's own settings on the car
     (Spoken directions), not with Newt Maps' voice button.

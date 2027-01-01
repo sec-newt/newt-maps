@@ -4,6 +4,7 @@ import com.stadiamaps.ferrostar.core.NavigationState
 import io.github.secnewt.maps.ui.Guidance
 import io.github.secnewt.maps.ui.RoutePreview
 import uniffi.ferrostar.Route
+import uniffi.ferrostar.RouteStep
 import uniffi.ferrostar.TripState
 import java.time.LocalTime
 
@@ -15,7 +16,6 @@ object NavGuidance {
         val trip = state.tripState as? TripState.Navigating ?: return null
         val content = trip.visualInstruction?.primaryContent
         val step = trip.remainingSteps.firstOrNull()
-        val next = trip.remainingSteps.getOrNull(1)
         val sign = NavText.sign(
             primary = content?.text,
             secondary = trip.visualInstruction?.secondaryContent?.text,
@@ -37,7 +37,7 @@ object NavGuidance {
             spoken = step?.spokenInstructions?.let(HighwayCalls::atMove)
                 ?: listOfNotNull(sign.exit, sign.road, sign.toward?.let { "toward $it" }).joinToString(", "),
             // Worth showing only when the next turn comes right after this one.
-            then = next?.takeIf { (step?.distance ?: Double.MAX_VALUE) < 400 }?.let { n ->
+            then = rightAfter(trip.remainingSteps)?.let { n ->
                 n.visualInstructions.firstOrNull()?.primaryContent?.text?.let { "Then $it" }
             },
             timeLeft = NavText.duration(trip.progress.durationRemaining),
@@ -52,6 +52,16 @@ object NavGuidance {
             speed = SpeedLimit.mphFromMetersPerSecond(trip.userLocation.speed?.value),
         )
     }
+
+    /** Two moves closer together than this are shown together. */
+    private const val RIGHT_AFTER = 400.0
+
+    /**
+     * The step leading to the move after the next one, when the two moves are close together.
+     * A step's sign is about the move at its end, so the gap between the two moves is the length
+     * of the second step, not of the one I'm on.
+     */
+    fun rightAfter(steps: List<RouteStep>): RouteStep? = steps.getOrNull(1)?.takeIf { it.distance < RIGHT_AFTER }
 
     /** Whether the trip just finished. */
     fun arrived(state: NavigationState): Boolean = state.tripState is TripState.Complete

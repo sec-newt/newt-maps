@@ -25,6 +25,7 @@ import io.github.secnewt.maps.nav.RoundedDistance
 import io.github.secnewt.maps.nav.SharedTrip
 import io.github.secnewt.maps.nav.Steps
 import io.github.secnewt.maps.nav.Turn
+import io.github.secnewt.maps.saved.SavedPlace
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -57,6 +58,7 @@ import java.util.Date
 @Config(sdk = [34])
 class CarTripTest {
 
+    private val home = SavedPlace("Home", 32.95, -96.7)
     private val noon = ZonedDateTime.of(2026, 6, 1, 12, 0, 30, 0, ZoneId.of("America/Chicago"))
     private val here = UserLocation(GeographicCoordinate(32.9, -96.7), 5.0, null, Instant.EPOCH, null)
     private val summary = TripSummary(0.0, 0.0, Date(0), null)
@@ -99,7 +101,7 @@ class CarTripTest {
     fun `a trip started on the phone shows its turn, totals and End on the car`() {
         val screen = connect()
         assertNull((screen.onGetTemplate() as NavigationTemplate).navigationInfo)
-        SharedTrip.start(ActiveTrip(MutableStateFlow(driving(listOf(freeway, ramp, oak))), "Home") {})
+        SharedTrip.start(ActiveTrip(MutableStateFlow(driving(listOf(freeway, ramp, oak))), home))
         settle()
 
         val template = screen.onGetTemplate() as NavigationTemplate
@@ -119,46 +121,39 @@ class CarTripTest {
 
     @Test
     fun `a car plugged in mid-trip gets the trip too`() {
-        SharedTrip.start(ActiveTrip(MutableStateFlow(driving(listOf(freeway, ramp, oak))), null) {})
+        SharedTrip.start(ActiveTrip(MutableStateFlow(driving(listOf(freeway, ramp, oak))), home))
         assertTrue((connect().onGetTemplate() as NavigationTemplate).navigationInfo is RoutingInfo)
     }
 
     @Test
     fun `stopping from the car ends the phone's trip once, and later updates don't crash`() {
         val state = MutableStateFlow(driving(listOf(freeway, ramp, oak)))
-        var ended = 0
+        val trip = ActiveTrip(state, home)
         connect()
-        SharedTrip.start(
-            ActiveTrip(state, "Home") {
-                ended++
-                SharedTrip.finish(arrived = false)
-            },
-        )
+        SharedTrip.start(trip)
         settle()
         navigation.navigationManagerCallback!!.onStopNavigation()
         state.value = driving(listOf(freeway, ramp, oak), toTurn = 200.0)
         settle()
-        assertEquals(1, ended)
+        assertFalse("stopped early", trip.arrived)
         assertNull(SharedTrip.current.value)
         assertEquals(emptyList<CharSequence>(), (car.getCarService(AppManager::class.java) as TestAppManager).toastsShown)
     }
 
     @Test
     fun `losing the car leaves the trip running on the phone`() {
-        var ended = false
         connect()
-        SharedTrip.start(ActiveTrip(MutableStateFlow(driving(listOf(freeway, ramp, oak))), "Home") { ended = true })
+        SharedTrip.start(ActiveTrip(MutableStateFlow(driving(listOf(freeway, ramp, oak))), home))
         settle()
         controller.moveToState(Lifecycle.State.DESTROYED)
         settle()
-        assertFalse(ended)
         assertTrue(SharedTrip.current.value != null)
     }
 
     @Test
     fun `arriving says so and takes the cards down`() {
         val screen = connect()
-        SharedTrip.start(ActiveTrip(MutableStateFlow(driving(listOf(oak))), "Home") {})
+        SharedTrip.start(ActiveTrip(MutableStateFlow(driving(listOf(oak))), home))
         settle()
         SharedTrip.finish(arrived = true)
         settle()
@@ -166,7 +161,7 @@ class CarTripTest {
         val template = screen.onGetTemplate() as NavigationTemplate
         assertNull(template.navigationInfo)
         assertNull(template.destinationTravelEstimate)
-        assertEquals(listOf(CarMapScreen.WHERE_AM_I), template.words())
+        assertEquals(listOf(CarPlacesScreen.TITLE, CarMapScreen.WHERE_AM_I), template.words())
         assertEquals(1, navigation.navigationEndedCount)
     }
 

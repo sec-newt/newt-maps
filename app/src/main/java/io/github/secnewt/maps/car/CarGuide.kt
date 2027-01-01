@@ -8,6 +8,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.coroutineScope
 import io.github.secnewt.maps.nav.ActiveTrip
 import io.github.secnewt.maps.nav.SharedTrip
+import io.github.secnewt.maps.nav.Trips
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * Follows the phone's trip for as long as the car is connected: what to show now ([turn]), and
+ * Follows the trip for as long as the car is connected: what to show now ([turn]), and
  * telling the car a route is running, which is what feeds its own spoken turns and the display
  * behind the wheel. Losing the car doesn't end the trip; it carries on on the phone.
  */
@@ -42,14 +43,14 @@ class CarGuide(private val carContext: CarContext, lifecycle: Lifecycle) {
         lifecycle.coroutineScope.launch { SharedTrip.current.collectLatest(::follow) }
         lifecycle.coroutineScope.launch {
             SharedTrip.arrivals.collect { place ->
-                CarToast.makeText(carContext, if (place != null) "You've arrived at $place." else "You've arrived.", CarToast.LENGTH_LONG).show()
+                CarToast.makeText(carContext, "You've arrived at $place.", CarToast.LENGTH_LONG).show()
             }
         }
     }
 
     /** End the trip, on the phone as well. */
     fun end() {
-        SharedTrip.current.value?.end?.invoke()
+        Trips.end(carContext.applicationContext)
     }
 
     private suspend fun follow(trip: ActiveTrip?) {
@@ -63,7 +64,7 @@ class CarGuide(private val carContext: CarContext, lifecycle: Lifecycle) {
         running = true
         trip.state.map { CarTurn.from(it) }.distinctUntilChanged().collect { turn ->
             now.value = turn
-            if (turn != null && running) car.updateTrip(CarCards.trip(turn, trip.destination))
+            if (turn != null && running) car.updateTrip(CarCards.trip(turn, trip.destination.name))
         }
     }
 }

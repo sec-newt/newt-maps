@@ -71,6 +71,11 @@ class SavedPlaces(private val file: File) {
         }
     }
 
+    /** Home as somewhere to go: called "Home", with its own name (when it has one) leading the address. */
+    fun homeToGo(): SavedPlace? = home?.let { home ->
+        home.copy(name = "Home", address = listOfNotNull(home.name.takeIf { it != "Home" }, home.address).joinToString(", ").ifEmpty { null })
+    }
+
     /** Home first, then the rest in the order they were saved. */
     fun all(): List<SavedPlace> = listOfNotNull(home?.copy(name = "Home")) + places
 

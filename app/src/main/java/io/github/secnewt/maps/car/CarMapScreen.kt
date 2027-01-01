@@ -48,7 +48,10 @@ class CarMapScreen(carContext: CarContext, private val map: CarMap, private val 
             .build()
     }
 
-    private fun mapButtons() = ActionStrip.Builder().addAction(wordAction(WHERE_AM_I, ::whereAmI)).build()
+    private fun mapButtons() = ActionStrip.Builder()
+        .addAction(wordAction(CarPlacesScreen.TITLE) { screenManager.push(CarPlacesScreen(carContext, map::here)) })
+        .addAction(wordAction(WHERE_AM_I, ::whereAmI))
+        .build()
 
     /**
      * Re-center only once the map has been moved away. No voice button: in a car without the

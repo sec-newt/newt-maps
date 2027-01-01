@@ -38,6 +38,16 @@ class MapController(
     internal var map: MapLibreMap? = null
     internal var style: Style? = null
 
+    /** True once the map can show a place, a route or a trip. */
+    val ready = androidx.compose.runtime.mutableStateOf(false)
+
+    /** The map has been taken off the screen; what belonged to it mustn't be used with the next one. */
+    internal fun closed() {
+        ready.value = false
+        style = null
+        trackingListener = null
+    }
+
     fun zoomBy(amount: Double) {
         map?.animateCamera(CameraUpdateFactory.zoomBy(amount), 300)
     }
@@ -111,10 +121,11 @@ class MapController(
 
     /**
      * Driving: the arrow shows where navigation says I am (snapped to the road), and the map
-     * follows it, turning so the road ahead points up.
+     * follows it, turning so the road ahead points up. [at]: where that is now, if known; without
+     * a place to go to, a map that's only just opened would stay zoomed out.
      */
     @SuppressLint("MissingPermission")
-    fun startDriving(context: Context, color: Int) {
+    fun startDriving(context: Context, color: Int, at: android.location.Location? = null) {
         val map = map ?: return
         val style = style ?: return
         val location = map.locationComponent
@@ -129,6 +140,7 @@ class MapController(
         location.locationEngine = null
         location.isLocationComponentEnabled = true
         location.renderMode = org.maplibre.android.location.modes.RenderMode.GPS
+        at?.let(location::forceLocationUpdate)
         location.setCameraMode(CameraMode.TRACKING_GPS, 600L, drivingZoom, null, null, null)
         following.value = true
         if (trackingListener == null) {
@@ -195,6 +207,7 @@ class MapController(
     /** A new look starts empty: put the saved places, the found place and the route back on it. */
     internal fun styleLoaded(style: Style) {
         this.style = style
+        ready.value = true
         showSaved(saved)
         place?.let { style.getSourceAs<GeoJsonSource>(MapStyle.PLACE_SOURCE)?.setGeoJson(it) }
         // The route too: sunset, dark mode or a text size change can come mid-drive.
@@ -288,6 +301,7 @@ fun NewtMap(
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
+            controller.closed()
             mapView.onDestroy()
         }
     }

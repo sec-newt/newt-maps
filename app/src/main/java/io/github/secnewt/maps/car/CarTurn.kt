@@ -5,6 +5,7 @@ import androidx.car.app.navigation.model.Maneuver
 import com.stadiamaps.ferrostar.core.NavigationState
 import io.github.secnewt.maps.nav.LaneArrow
 import io.github.secnewt.maps.nav.Lanes
+import io.github.secnewt.maps.nav.NavGuidance
 import io.github.secnewt.maps.nav.NavText
 import io.github.secnewt.maps.nav.RoundedDistance
 import io.github.secnewt.maps.nav.Turn
@@ -47,9 +48,6 @@ data class CarTurn(
     val arrival: ZonedDateTime,
 ) {
     companion object {
-        /** Two moves closer together than this are shown together. */
-        private const val RIGHT_AFTER = 400.0
-
         /** Null unless a trip is under way. */
         fun from(state: NavigationState, now: ZonedDateTime = ZonedDateTime.now()): CarTurn? {
             val trip = state.tripState as? TripState.Navigating ?: return null
@@ -69,12 +67,9 @@ data class CarTurn(
             )
         }
 
-        /**
-         * The move after the next one, when they're close together. A step's sign is about the
-         * move at its end, so the gap between the two moves is the length of the second step.
-         */
+        /** The move after the next one, when they're close together. */
         internal fun then(steps: List<RouteStep>): CarMove? {
-            val next = steps.getOrNull(1)?.takeIf { it.distance < RIGHT_AFTER } ?: return null
+            val next = NavGuidance.rightAfter(steps) ?: return null
             val sign = next.visualInstructions.firstOrNull() ?: return null
             return move(sign.primaryContent, sign.secondaryContent?.text, next, steps.getOrNull(2))
         }
